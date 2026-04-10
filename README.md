@@ -1,36 +1,26 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Jira-Lite Agile Cloud 🚀
 
-## Getting Started
+An ultra-performant, high-fidelity Software Project Management platform configured explicitly for Agile Development teams. Originally forked from an industrial ERP template, this platform has been extensively modernized and tailored into a unified developer workspace.
 
-First, run the development server:
+## 🎯 Overall Intent & Vision
+The core vision of Jira-Lite is to provide Engineering, Product, and QA teams a zero-clutter, highly responsive environment to plan sprints, track bugs, and manage software releases. We reject bloated enterprise terminology and focus on what matters: **Velocity, Clarity, and Collaboration**.
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+*   **Workspaces (Projects)**: High-level containers for product lines or major epic streams.
+*   **Kanban Boards**: Dynamic drag-and-drop boards sub-divided by status (`Backlog`, `To Do`, `Code Review`, `QA`, `Done`) and categorized by ticket `type` (Features, Bugs, Chores).
+*   **Diagnostics**: Built-in AI analytics to monitor bug-to-feature ratios and identify bottlenecks.
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## 📦 Core Architecture
+*   **Frontend Ecosystem:** Next.js 14 (App Router), React 18, Tailwind CSS, Lucide Icons.
+*   **Database:** Supabase (PostgreSQL) - Accessed securely via Next.js Server Actions.
+*   **Authentication:** BCrypt password hashing + JOSE JWT session cryptography (No reliance on heavy third-party Identity Providers).
+*   **Aesthetic:** The "Zinc" high-density UI system natively supporting Dark Mode and developer-friendly typography.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## 💻 Workspaces (Upcoming Features)
+The `Workspaces` module is our next major evolutionary step. It will act as the command center for individual software projects, containing:
+1.  **Repository Sync Status:** Mock visualization of linked GitHub/GitLab repositories.
+2.  **Epics & Sprints:** Transforming basic milestones into Agile sprint trackers with start/end dates and sprint velocity mapping.
+3.  **Local Activity Stream:** Event logs filtered exclusively for the active workspace.
+4.  **Team Allocation:** Displaying software engineers and testers specifically provisioned to the given workspace.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+--
+*Jira-Lite - Built for velocity.*

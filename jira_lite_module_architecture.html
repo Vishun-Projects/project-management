@@ -1,0 +1,464 @@
+
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:var(--font-sans)}
+.root{padding:1rem 0}
+
+.module{border:0.5px solid var(--color-border-tertiary);border-radius:var(--border-radius-lg);overflow:hidden;margin-bottom:14px}
+.mod-header{padding:10px 14px;display:flex;align-items:center;gap:10px;cursor:pointer}
+.mod-badge{font-size:10px;font-weight:500;padding:3px 9px;border-radius:10px;letter-spacing:.04em;flex-shrink:0}
+.mod-title{font-size:13px;font-weight:500;color:var(--color-text-primary)}
+.mod-goal{font-size:11px;color:var(--color-text-secondary);margin-left:auto;max-width:280px;text-align:right;line-height:1.4}
+.mod-body{padding:0 14px 14px;border-top:0.5px solid var(--color-border-tertiary)}
+
+.sub-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.sub-card{background:var(--color-background-secondary);border-radius:var(--border-radius-md);padding:9px 11px;cursor:pointer;transition:border-color .15s}
+.sub-card:hover{background:var(--color-background-primary);border:0.5px solid var(--color-border-secondary)}
+.sub-name{font-size:11px;font-weight:500;color:var(--color-text-primary);margin-bottom:3px}
+.sub-list{list-style:none}
+.sub-list li{font-size:10px;color:var(--color-text-secondary);line-height:1.7;padding-left:8px;position:relative}
+.sub-list li::before{content:"·";position:absolute;left:1px;color:var(--color-text-tertiary)}
+
+.conn-row{margin-top:10px;display:flex;flex-wrap:wrap;gap:5px;align-items:center}
+.conn-label{font-size:10px;color:var(--color-text-tertiary);margin-right:2px}
+.conn-pill{font-size:10px;padding:2px 8px;border-radius:8px;font-weight:500}
+
+.data-row{margin-top:8px;font-size:10px;color:var(--color-text-tertiary);font-family:var(--font-mono)}
+
+.flow-legend{display:flex;gap:14px;padding:10px 0;margin-bottom:6px;flex-wrap:wrap}
+.fl-item{display:flex;align-items:center;gap:5px;font-size:10px;color:var(--color-text-secondary)}
+.fl-dot{width:8px;height:8px;border-radius:2px;flex-shrink:0}
+</style>
+
+<div class="root">
+
+<div class="flow-legend">
+  <div class="fl-item"><div class="fl-dot" style="background:#7F77DD"></div>Core data modules</div>
+  <div class="fl-item"><div class="fl-dot" style="background:#0F6E56"></div>Dev workflow modules</div>
+  <div class="fl-item"><div class="fl-dot" style="background:#BA7517"></div>Intelligence modules</div>
+  <div class="fl-item"><div class="fl-dot" style="background:#185FA5"></div>Platform / Auth</div>
+</div>
+
+<!-- 1. AUTH -->
+<div class="module">
+  <div class="mod-header">
+    <span class="mod-badge" style="background:#E6F1FB;color:#0C447C">Platform</span>
+    <span class="mod-title">1. Authentication & Identity</span>
+    <span class="mod-goal">Who are you, what can you touch</span>
+  </div>
+  <div class="mod-body">
+    <div class="sub-grid">
+      <div class="sub-card" onclick="sendPrompt('Expand the Login & Session sub-module of Auth')">
+        <div class="sub-name">Login & session</div>
+        <ul class="sub-list">
+          <li>BCrypt password hash on signup</li>
+          <li>JOSE JWT — access + refresh tokens</li>
+          <li>HttpOnly cookie storage (no localStorage)</li>
+          <li>Session expiry + silent refresh</li>
+          <li>Rate limiting: 5 fails → 15 min lockout</li>
+        </ul>
+      </div>
+      <div class="sub-card" onclick="sendPrompt('Expand the Roles & Permissions sub-module')">
+        <div class="sub-name">Roles & permissions</div>
+        <ul class="sub-list">
+          <li>Global roles: Admin, Manager, Developer, QA, Viewer</li>
+          <li>Workspace-level role override</li>
+          <li>Permission matrix enforced server-side</li>
+          <li>RLS on all Supabase tables</li>
+          <li>Invite-only registration (no public signup)</li>
+        </ul>
+      </div>
+    </div>
+    <div class="conn-row">
+      <span class="conn-label">Feeds into:</span>
+      <span class="conn-pill" style="background:#EEEDFE;color:#3C3489">All modules — JWT on every request</span>
+      <span class="conn-pill" style="background:#E1F5EE;color:#085041">Workspaces — membership scoping</span>
+    </div>
+    <div class="data-row">owns → users, sessions, roles, workspace_members, invitations</div>
+  </div>
+</div>
+
+<!-- 2. WORKSPACES -->
+<div class="module">
+  <div class="mod-header">
+    <span class="mod-badge" style="background:#EEEDFE;color:#3C3489">Core</span>
+    <span class="mod-title">2. Workspaces (Projects)</span>
+    <span class="mod-goal">Top-level container for a product or epic stream</span>
+  </div>
+  <div class="mod-body">
+    <div class="sub-grid">
+      <div class="sub-card" onclick="sendPrompt('Expand the Workspace Overview sub-module')">
+        <div class="sub-name">Workspace overview</div>
+        <ul class="sub-list">
+          <li>Name, description, color/icon, status</li>
+          <li>Tech stack tags (React, Node, PostgreSQL…)</li>
+          <li>Linked repo URLs (GitHub / GitLab)</li>
+          <li>Repo sync status: mock branch + last commit</li>
+          <li>Health score: computed from open bugs + overdue</li>
+        </ul>
+      </div>
+      <div class="sub-card" onclick="sendPrompt('Expand Epics & Milestones sub-module')">
+        <div class="sub-name">Epics & milestones</div>
+        <ul class="sub-list">
+          <li>Epic: large feature container spanning sprints</li>
+          <li>Milestone: date-bound release marker</li>
+          <li>Epic progress bar: % of child tickets done</li>
+          <li>Link tickets to epics (many tickets → one epic)</li>
+          <li>Milestone countdown badge on workspace header</li>
+        </ul>
+      </div>
+      <div class="sub-card" onclick="sendPrompt('Expand Team Allocation sub-module')">
+        <div class="sub-name">Team allocation</div>
+        <ul class="sub-list">
+          <li>Members provisioned to this workspace</li>
+          <li>Per-member: role, tickets assigned, capacity %</li>
+          <li>Add/remove members (Admin/Manager only)</li>
+          <li>Online presence indicator (Supabase Realtime)</li>
+        </ul>
+      </div>
+      <div class="sub-card" onclick="sendPrompt('Expand the Activity Stream sub-module')">
+        <div class="sub-name">Activity stream</div>
+        <ul class="sub-list">
+          <li>Scoped to this workspace only</li>
+          <li>Events: ticket created/moved/closed, comment, deploy</li>
+          <li>Actor avatar + action + target + timestamp</li>
+          <li>Filter by event type or member</li>
+          <li>Realtime push via Supabase channel</li>
+        </ul>
+      </div>
+    </div>
+    <div class="conn-row">
+      <span class="conn-label">Feeds into:</span>
+      <span class="conn-pill" style="background:#E1F5EE;color:#085041">Kanban — scoped board per workspace</span>
+      <span class="conn-pill" style="background:#E1F5EE;color:#085041">Sprints — sprint belongs to workspace</span>
+      <span class="conn-pill" style="background:#FAEEDA;color:#633806">Diagnostics — aggregated per workspace</span>
+    </div>
+    <div class="data-row">owns → workspaces, epics, milestones, workspace_members, activity_log</div>
+  </div>
+</div>
+
+<!-- 3. KANBAN -->
+<div class="module">
+  <div class="mod-header">
+    <span class="mod-badge" style="background:#E1F5EE;color:#085041">Dev Workflow</span>
+    <span class="mod-title">3. Kanban Board</span>
+    <span class="mod-goal">The daily driver — where tickets live and move</span>
+  </div>
+  <div class="mod-body">
+    <div class="sub-grid">
+      <div class="sub-card" onclick="sendPrompt('Expand Kanban columns and ticket types')">
+        <div class="sub-name">Columns & ticket types</div>
+        <ul class="sub-list">
+          <li>Columns: Backlog → To Do → In Progress → Code Review → QA → Done</li>
+          <li>Ticket types: Feature (purple), Bug (red), Chore (gray)</li>
+          <li>WIP limits per column — amber warning, red block</li>
+          <li>Swimlanes: group by Assignee, Epic, or Priority</li>
+          <li>Drag-and-drop with optimistic UI + rollback</li>
+        </ul>
+      </div>
+      <div class="sub-card" onclick="sendPrompt('Expand the Ticket card anatomy')">
+        <div class="sub-name">Ticket card anatomy</div>
+        <ul class="sub-list">
+          <li>ID prefix: WS-001 (workspace-scoped)</li>
+          <li>Type icon + priority dot (P0–P3)</li>
+          <li>Title, assignee avatar, due date</li>
+          <li>Label/epic pill, story points badge</li>
+          <li>Subtask progress bar (e.g. 2/5)</li>
+          <li>PR status badge: open / merged / failed</li>
+        </ul>
+      </div>
+      <div class="sub-card" onclick="sendPrompt('Expand ticket detail panel')">
+        <div class="sub-name">Ticket detail panel</div>
+        <ul class="sub-list">
+          <li>Full description (markdown)</li>
+          <li>Subtasks checklist</li>
+          <li>Acceptance criteria section</li>
+          <li>For bugs: repro steps, severity, env (dev/staging/prod)</li>
+          <li>Comments with @mention</li>
+          <li>Linked PR / commit reference</li>
+          <li>Activity log</li>
+        </ul>
+      </div>
+      <div class="sub-card" onclick="sendPrompt('Expand Kanban filters and views')">
+        <div class="sub-name">Filters & views</div>
+        <ul class="sub-list">
+          <li>Filter by: type, priority, assignee, label, epic, sprint</li>
+          <li>My tickets shortcut (filter to self)</li>
+          <li>Group-by toggle: none / assignee / epic</li>
+          <li>Sprint toggle: view active sprint only</li>
+          <li>Quick-add ticket inline at column bottom</li>
+        </ul>
+      </div>
+    </div>
+    <div class="conn-row">
+      <span class="conn-label">Feeds into:</span>
+      <span class="conn-pill" style="background:#EEEDFE;color:#3C3489">Sprints — tickets pulled into sprint backlog</span>
+      <span class="conn-pill" style="background:#FCEBEB;color:#791F1F">Bug Tracker — bug tickets surface here</span>
+      <span class="conn-pill" style="background:#FAEEDA;color:#633806">Diagnostics — ticket flow data</span>
+      <span class="conn-pill" style="background:#E1F5EE;color:#085041">Releases — tickets tagged to release</span>
+    </div>
+    <div class="data-row">owns → tickets, subtasks, comments, attachments, ticket_labels, ticket_links</div>
+  </div>
+</div>
+
+<!-- 4. SPRINTS -->
+<div class="module">
+  <div class="mod-header">
+    <span class="mod-badge" style="background:#E1F5EE;color:#085041">Dev Workflow</span>
+    <span class="mod-title">4. Sprint Management</span>
+    <span class="mod-goal">Time-boxed planning, velocity, and cadence</span>
+  </div>
+  <div class="mod-body">
+    <div class="sub-grid">
+      <div class="sub-card" onclick="sendPrompt('Expand Sprint Planning sub-module')">
+        <div class="sub-name">Sprint planning</div>
+        <ul class="sub-list">
+          <li>Create sprint: name, start date, end date, goal</li>
+          <li>Sprint backlog: drag tickets from workspace backlog</li>
+          <li>Story point capacity bar: total points vs. team capacity</li>
+          <li>Start sprint: locks backlog, activates board filter</li>
+          <li>Only one active sprint per workspace at a time</li>
+        </ul>
+      </div>
+      <div class="sub-card" onclick="sendPrompt('Expand Sprint Active & Closeout sub-module')">
+        <div class="sub-name">Active sprint & closeout</div>
+        <ul class="sub-list">
+          <li>Burndown chart: ideal vs. actual remaining points</li>
+          <li>Days remaining countdown</li>
+          <li>Complete sprint: prompts for incomplete tickets</li>
+          <li>Incomplete → move to next sprint or backlog</li>
+          <li>Sprint review: auto-summary of completed/incomplete</li>
+        </ul>
+      </div>
+      <div class="sub-card" onclick="sendPrompt('Expand Velocity Tracking sub-module')">
+        <div class="sub-name">Velocity tracking</div>
+        <ul class="sub-list">
+          <li>Points completed per sprint (bar chart, last 8)</li>
+          <li>Rolling average velocity line</li>
+          <li>Bug-introduced-per-sprint overlay</li>
+          <li>Projected completion: at current velocity, X sprints remaining</li>
+        </ul>
+      </div>
+      <div class="sub-card" onclick="sendPrompt('Expand Sprint History sub-module')">
+        <div class="sub-name">Sprint history</div>
+        <ul class="sub-list">
+          <li>Archive of all past sprints</li>
+          <li>Per sprint: dates, goal, tickets done/not done, velocity</li>
+          <li>Retro notes field (freetext)</li>
+          <li>Exportable as markdown or PDF</li>
+        </ul>
+      </div>
+    </div>
+    <div class="conn-row">
+      <span class="conn-label">Reads from:</span>
+      <span class="conn-pill" style="background:#E1F5EE;color:#085041">Kanban — tickets assigned to sprint</span>
+      <span class="conn-label" style="margin-left:6px">Feeds into:</span>
+      <span class="conn-pill" style="background:#FAEEDA;color:#633806">Diagnostics — velocity + burndown data</span>
+      <span class="conn-pill" style="background:#E1F5EE;color:#085041">Releases — sprint = release candidate</span>
+    </div>
+    <div class="data-row">owns → sprints, sprint_tickets (junction), sprint_velocity_snapshots</div>
+  </div>
+</div>
+
+<!-- 5. BUG TRACKER -->
+<div class="module">
+  <div class="mod-header">
+    <span class="mod-badge" style="background:#FCEBEB;color:#791F1F">Dev Workflow</span>
+    <span class="mod-title">5. Bug Tracker</span>
+    <span class="mod-goal">First-class bug lifecycle from report to verified fix</span>
+  </div>
+  <div class="mod-body">
+    <div class="sub-grid">
+      <div class="sub-card" onclick="sendPrompt('Expand Bug Report form and fields')">
+        <div class="sub-name">Bug report form</div>
+        <ul class="sub-list">
+          <li>Title, description (markdown)</li>
+          <li>Severity: Critical / High / Medium / Low</li>
+          <li>Environment: Dev / Staging / Production</li>
+          <li>Repro steps (numbered list)</li>
+          <li>Expected vs. actual behaviour</li>
+          <li>Screenshot / video attachment</li>
+          <li>Browser/OS/device (auto-filled or manual)</li>
+        </ul>
+      </div>
+      <div class="sub-card" onclick="sendPrompt('Expand Bug lifecycle and triage')">
+        <div class="sub-name">Bug lifecycle & triage</div>
+        <ul class="sub-list">
+          <li>States: New → Triaged → Assigned → In Fix → Code Review → QA → Verified → Closed</li>
+          <li>Triage assigns severity + owner + sprint</li>
+          <li>Auto-creates a Kanban ticket on triage</li>
+          <li>Regression flag: mark if bug reappeared after fix</li>
+          <li>Duplicate detection: AI suggests similar open bugs</li>
+        </ul>
+      </div>
+      <div class="sub-card" onclick="sendPrompt('Expand Bug list and filters')">
+        <div class="sub-name">Bug list & filters</div>
+        <ul class="sub-list">
+          <li>Table view: ID, title, severity, env, assignee, status, age</li>
+          <li>Filter: severity, env, assignee, sprint, status, reporter</li>
+          <li>Sort by: severity (default), age, status</li>
+          <li>Critical bugs banner: pinned at top of workspace</li>
+          <li>Bulk triage actions</li>
+        </ul>
+      </div>
+      <div class="sub-card" onclick="sendPrompt('Expand Bug QA verification flow')">
+        <div class="sub-name">QA verification</div>
+        <ul class="sub-list">
+          <li>QA-assigned tickets appear in QA column on board</li>
+          <li>QA: verify fix → mark Verified or Reopen with comment</li>
+          <li>Reopen auto-sets regression flag</li>
+          <li>Verified = closes linked Kanban ticket</li>
+          <li>Test notes field for QA steps taken</li>
+        </ul>
+      </div>
+    </div>
+    <div class="conn-row">
+      <span class="conn-label">Creates:</span>
+      <span class="conn-pill" style="background:#E1F5EE;color:#085041">Kanban — bug ticket auto-created on triage</span>
+      <span class="conn-label" style="margin-left:6px">Feeds into:</span>
+      <span class="conn-pill" style="background:#FAEEDA;color:#633806">Diagnostics — bug-to-feature ratio, MTTR</span>
+    </div>
+    <div class="data-row">owns → bugs (extends tickets), bug_repro_steps, bug_attachments, bug_states</div>
+  </div>
+</div>
+
+<!-- 6. RELEASES -->
+<div class="module">
+  <div class="mod-header">
+    <span class="mod-badge" style="background:#E1F5EE;color:#085041">Dev Workflow</span>
+    <span class="mod-title">6. Releases & Deployments</span>
+    <span class="mod-goal">Version tracking from cut to production</span>
+  </div>
+  <div class="mod-body">
+    <div class="sub-grid">
+      <div class="sub-card" onclick="sendPrompt('Expand Release creation and versioning')">
+        <div class="sub-name">Release creation</div>
+        <ul class="sub-list">
+          <li>Version tag: semver (1.4.2) or custom label</li>
+          <li>Link tickets: all tickets resolved in this release</li>
+          <li>Link sprint(s): one or more sprints form a release</li>
+          <li>Release notes: auto-generated from ticket titles</li>
+          <li>Target date, release owner</li>
+        </ul>
+      </div>
+      <div class="sub-card" onclick="sendPrompt('Expand Deployment environment tracking')">
+        <div class="sub-name">Environment tracking</div>
+        <ul class="sub-list">
+          <li>Environments: Dev → Staging → Production</li>
+          <li>Release status per env: Pending / Deploying / Live / Failed</li>
+          <li>Mock deploy log: timestamped steps</li>
+          <li>Rollback marker: flag if a release was rolled back</li>
+          <li>Production badge on workspace header when live</li>
+        </ul>
+      </div>
+    </div>
+    <div class="conn-row">
+      <span class="conn-label">Aggregates from:</span>
+      <span class="conn-pill" style="background:#E1F5EE;color:#085041">Kanban tickets</span>
+      <span class="conn-pill" style="background:#E1F5EE;color:#085041">Sprints</span>
+      <span class="conn-label" style="margin-left:6px">Feeds into:</span>
+      <span class="conn-pill" style="background:#FAEEDA;color:#633806">Diagnostics — release cadence, rollback rate</span>
+    </div>
+    <div class="data-row">owns → releases, release_tickets (junction), deployments, deploy_logs</div>
+  </div>
+</div>
+
+<!-- 7. DIAGNOSTICS (AI) -->
+<div class="module">
+  <div class="mod-header">
+    <span class="mod-badge" style="background:#FAEEDA;color:#633806">Intelligence</span>
+    <span class="mod-title">7. Diagnostics (AI Analytics)</span>
+    <span class="mod-goal">Surface bottlenecks, ratios, and risks automatically</span>
+  </div>
+  <div class="mod-body">
+    <div class="sub-grid">
+      <div class="sub-card" onclick="sendPrompt('Expand Bug-to-Feature ratio analytics')">
+        <div class="sub-name">Bug-to-feature ratio</div>
+        <ul class="sub-list">
+          <li>Bugs created vs. features shipped per sprint</li>
+          <li>Ratio trend: improving / stable / degrading</li>
+          <li>Alert: ratio > 1.0 triggers workspace warning badge</li>
+          <li>Drill down by severity tier</li>
+        </ul>
+      </div>
+      <div class="sub-card" onclick="sendPrompt('Expand Bottleneck detection analytics')">
+        <div class="sub-name">Bottleneck detection</div>
+        <ul class="sub-list">
+          <li>Average ticket age per column (heatmap)</li>
+          <li>Column with highest avg wait = bottleneck flag</li>
+          <li>AI: "Code Review column has 3.2 day avg — longest in sprint"</li>
+          <li>Throughput rate: tickets/week per column</li>
+        </ul>
+      </div>
+      <div class="sub-card" onclick="sendPrompt('Expand Team health and workload diagnostics')">
+        <div class="sub-name">Team health</div>
+        <ul class="sub-list">
+          <li>Workload heatmap: tickets per dev vs. capacity</li>
+          <li>Overallocation alert: dev with > 8 open P0/P1s</li>
+          <li>Bus factor: tickets assigned to only 1 person</li>
+          <li>Review load: who is reviewing the most PRs</li>
+        </ul>
+      </div>
+      <div class="sub-card" onclick="sendPrompt('Expand AI Standup and report generation')">
+        <div class="sub-name">AI-generated reports</div>
+        <ul class="sub-list">
+          <li>Daily standup: done / doing / blocked per dev</li>
+          <li>Sprint health summary: NL paragraph</li>
+          <li>Risk flag: tickets at risk of missing sprint</li>
+          <li>Release readiness score: % of planned tickets done</li>
+          <li>Powered by Claude API (server-side only)</li>
+        </ul>
+      </div>
+    </div>
+    <div class="conn-row">
+      <span class="conn-label">Reads from:</span>
+      <span class="conn-pill" style="background:#E1F5EE;color:#085041">Kanban — ticket states + ages</span>
+      <span class="conn-pill" style="background:#E1F5EE;color:#085041">Sprints — velocity history</span>
+      <span class="conn-pill" style="background:#FCEBEB;color:#791F1F">Bugs — severity + MTTR</span>
+      <span class="conn-pill" style="background:#E1F5EE;color:#085041">Releases — cadence data</span>
+    </div>
+    <div class="data-row">reads from all modules — owns → diagnostic_snapshots, ai_report_cache</div>
+  </div>
+</div>
+
+<!-- 8. GLOBAL DASHBOARD -->
+<div class="module">
+  <div class="mod-header">
+    <span class="mod-badge" style="background:#E6F1FB;color:#0C447C">Platform</span>
+    <span class="mod-title">8. Global Dashboard</span>
+    <span class="mod-goal">Cross-workspace command center for leads and management</span>
+  </div>
+  <div class="mod-body">
+    <div class="sub-grid">
+      <div class="sub-card" onclick="sendPrompt('Expand My Work personal dashboard')">
+        <div class="sub-name">My work (personal)</div>
+        <ul class="sub-list">
+          <li>All tickets assigned to me, across all workspaces</li>
+          <li>Due today / this week / overdue sections</li>
+          <li>PRs I need to review</li>
+          <li>Mentions & notifications</li>
+          <li>AI-generated personal standup</li>
+        </ul>
+      </div>
+      <div class="sub-card" onclick="sendPrompt('Expand Org-wide overview dashboard')">
+        <div class="sub-name">Org-wide overview</div>
+        <ul class="sub-list">
+          <li>All workspaces: health badge, sprint progress, open bugs</li>
+          <li>Critical bugs across all workspaces</li>
+          <li>Upcoming releases (next 30 days)</li>
+          <li>Team workload summary</li>
+          <li>Velocity trend across all workspaces</li>
+        </ul>
+      </div>
+    </div>
+    <div class="conn-row">
+      <span class="conn-label">Reads from:</span>
+      <span class="conn-pill" style="background:#EEEDFE;color:#3C3489">All workspaces</span>
+      <span class="conn-pill" style="background:#FAEEDA;color:#633806">Diagnostics</span>
+      <span class="conn-pill" style="background:#E1F5EE;color:#085041">Sprints + Releases</span>
+    </div>
+    <div class="data-row">reads all — owns → notification_preferences, notifications</div>
+  </div>
+</div>
+
+</div>
