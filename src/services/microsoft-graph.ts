@@ -1,0 +1,555 @@
+import { UserData, GraphUser, Email, CalendarEvent, Team, Chat, DriveItem, GroupMembership, EmailAttachment } from "@/types/user";
+import { toast } from "sonner";
+
+const CLIENT_ID = process.env.NEXT_PUBLIC_VITE_TEAMS_CLIENT_ID || process.env.VITE_TEAMS_CLIENT_ID;
+const CLIENT_SECRET = process.env.NEXT_PUBLIC_VITE_TEAMS_CLIENT_SECRET || process.env.VITE_TEAMS_CLIENT_SECRET;
+const TENANT_ID = process.env.NEXT_PUBLIC_VITE_TEAMS_TENANT_ID || process.env.VITE_TEAMS_TENANT_ID;
+
+let accessToken: string | null = null;
+let tokenExpiry: number = 0;
+
+import { getAzureAccessToken } from "@/app/actions";
+
+async function getAccessToken() {
+  const now = Date.now();
+  if (accessToken && now < tokenExpiry) {
+    return accessToken;
+  }
+
+  const data = await getAzureAccessToken();
+  accessToken = data.access_token;
+  tokenExpiry = now + data.expires_in * 1000 - 60000;
+  return accessToken;
+}
+
+async function graphFetch(endpoint: string) {
+  const token = await getAccessToken();
+  const url = endpoint.startsWith("http")
+    ? endpoint.replace("https://graph.microsoft.com/v1.0", "/microsoft-graph/v1.0")
+    : `/microsoft-graph/v1.0${endpoint}`;
+  
+  const response = await fetch(url, {
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json",
+    },
+  });
+
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    throw new Error(errorData.error?.message || `Graph API error: ${response.statusText}`);
+  }
+
+  return response.json();
+}
+
+const stripHtml = (html: string) => {
+  if (!html) return "";
+  return html.replace(/<[^>]*>?/gm, "").trim();
+};
+
+export const fetchHostedContent = async (chatId: string, messageId: string, contentId: string) => {
+  const token = await getAccessToken();
+  const url = `/microsoft-graph/v1.0/chats/${chatId}/messages/${messageId}/hostedContents/${contentId}/$value`;
+  
+  const response = await fetch(url, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+
+  if (!response.ok) return null;
+  const blob = await response.blob();
+  return URL.createObjectURL(blob);
+};
+
+export const fetchChatMessages = async (email: string, chatId: string, nextLink?: string) => {
+  const endpoint = nextLink || `/users/${email}/chats/${chatId}/messages?$top=20`;
+  const data = await graphFetch(endpoint);
+  
+  const messages = data.value.map((m: any) => ({
+    id: m.id,
+    senderName: m.from?.user?.displayName || m.from?.emailAddress?.name || m.from?.application?.displayName || "System",
+    content: stripHtml(m.body?.content || ""),
+    createdDateTime: m.createdDateTime,
+    attachments: m.attachments?.map((a: any) => {
+      let content = a.content;
+      if (typeof content === "string") {
+        try {
+          content = JSON.parse(content);
+        } catch (e) {
+          console.warn("Failed to parse attachment content string", e);
+        }
+      }
+      
+      return {
+        id: a.id,
+        contentType: a.contentType,
+        contentUrl: a.contentUrl,
+        name: a.name,
+        content: content,
+        raw: a, // Keep full object for emergency metadata hunting
+      };
+    }),
+  }));
+
+  return {
+    messages,
+    nextLink: data["@odata.nextLink"],
+  };
+};
+
+
+
+const encodeGraphShareUrl = (url: string) => {
+  // Strip query parameters for cleaner encoding which Graph shares API prefers
+  const cleanUrl = url.split('?')[0];
+  const base64 = btoa(unescape(encodeURIComponent(cleanUrl)));
+  return "u!" + base64.replace(/=/g, "").replace(/\//g, "_").replace(/\+/g, "-");
+};
+
+export const fetchGraphImage = async (url: string) => {
+  const token = await getAccessToken();
+  let requestUrl = url;
+
+  if (url.includes("sharepoint.com")) {
+    requestUrl = `/microsoft-graph/v1.0/shares/${encodeGraphShareUrl(url)}/driveItem/content`;
+  } else if (url.startsWith("http")) {
+    requestUrl = url.replace("https://graph.microsoft.com/v1.0", "/microsoft-graph/v1.0");
+  } else {
+    requestUrl = `/microsoft-graph/v1.0${url.startsWith('/') ? '' : '/'}${url}`;
+  }
+
+  const response = await fetch(requestUrl, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+
+  if (!response.ok) throw new Error("Image fetch failed");
+  const blob = await response.blob();
+  return URL.createObjectURL(blob);
+};
+
+export const fetchFileBlob = async (url: string): Promise<Blob> => {
+  const token = await getAccessToken();
+  let requestUrl = url;
+
+  if (url.includes("sharepoint.com")) {
+    requestUrl = `/microsoft-graph/v1.0/shares/${encodeGraphShareUrl(url)}/driveItem/content`;
+  } else if (url.startsWith("https://graph.microsoft.com/")) {
+    requestUrl = url.replace("https://graph.microsoft.com/v1.0", "/microsoft-graph/v1.0");
+  } else if (!url.startsWith("http")) {
+    requestUrl = `/microsoft-graph/v1.0${url.startsWith('/') ? '' : '/'}${url}`;
+  }
+
+  const response = await fetch(requestUrl, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+
+  if (!response.ok) throw new Error(`Failed to fetch file blob (HTTP ${response.status})`);
+  return await response.blob();
+};
+
+export const downloadFile = async (url: string, fileName: string) => {
+  if (!url) return;
+  let requestUrl = url;
+
+  if (url.includes("sharepoint.com")) {
+    requestUrl = `/microsoft-graph/v1.0/shares/${encodeGraphShareUrl(url)}/driveItem/content`;
+  } else if (url.startsWith("https://graph.microsoft.com/")) {
+    requestUrl = url.replace("https://graph.microsoft.com/v1.0", "/microsoft-graph/v1.0");
+  } else if (!url.startsWith("http")) {
+    // Relative path or nested Graph fragment
+    requestUrl = `/microsoft-graph/v1.0${url.startsWith('/') ? '' : '/'}${url}`;
+  }
+
+  const token = await getAccessToken();
+
+  try {
+    console.log(`[Download] Resolving file name: ${fileName}`);
+    console.log(`[Download] Requesting URL: ${requestUrl}`);
+
+    const response = await fetch(requestUrl, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+
+    if (!response.ok) {
+      const errText = await response.text().catch(() => "");
+      console.error(`[Download] Error ${response.status}: ${errText}`);
+      throw new Error(`Failed to download file (HTTP ${response.status})`);
+    }
+
+    const blob = await response.blob();
+    console.log(`[Download] Successfully received blob (${blob.size} bytes)`);
+    const blobUrl = window.URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = blobUrl;
+    a.setAttribute("download", fileName);
+    a.target = "_blank"; // Force a new context to help some browsers
+    document.body.appendChild(a);
+    a.click();
+    
+    // Increased timeout significantly to 5000ms to ensure the browser has definitely started the save operation
+    setTimeout(() => {
+      if (document.body.contains(a)) {
+        document.body.removeChild(a);
+      }
+      window.URL.revokeObjectURL(blobUrl);
+    }, 5000);
+  } catch (error) {
+    console.error("Error fetching drive item:", error);
+    throw error;
+  }
+};
+
+export const fetchEmailAttachments = async (email: string, messageId: string): Promise<EmailAttachment[]> => {
+  const data = await graphFetch(`/users/${email}/messages/${messageId}/attachments`);
+  return data.value.map((a: any) => ({
+    id: a.id,
+    name: a.name,
+    contentType: a.contentType,
+    size: a.size,
+    contentBytes: a.contentBytes,
+    contentId: a.contentId,
+    isInline: a.isInline,
+  }));
+};
+
+export const downloadAttachment = async (attachment: EmailAttachment) => {
+  if (attachment.contentBytes) {
+    const byteCharacters = atob(attachment.contentBytes);
+    const byteNumbers = new Array(byteCharacters.length);
+    for (let i = 0; i < byteCharacters.length; i++) {
+        byteNumbers[i] = byteCharacters.charCodeAt(i);
+    }
+    const byteArray = new Uint8Array(byteNumbers);
+    const blob = new Blob([byteArray], { type: attachment.contentType });
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = attachment.name;
+    document.body.appendChild(a);
+    a.click();
+    
+    // Increased timeout to ensure the browser has definitely started the save operation
+    setTimeout(() => {
+      if (document.body.contains(a)) {
+        document.body.removeChild(a);
+      }
+      window.URL.revokeObjectURL(url);
+    }, 5000);
+  } else if ((attachment as any).sourceUrl) {
+    // For Reference Attachments (SharePoint/OneDrive links), use our robust downloadFile logic
+    // which handles token resolution and direct stream fetching.
+    downloadFile((attachment as any).sourceUrl, attachment.name);
+  } else {
+    toast.error("Attachment content not available");
+  }
+};
+
+
+import { dbSyncService } from "@/services/db-sync";
+
+export const fetchCoreProfile = async (email: string): Promise<GraphUser> => {
+  const user: GraphUser = await graphFetch(`/users/${email}?$select=id,displayName,mail,jobTitle,department,officeLocation,mobilePhone,accountEnabled,createdDateTime,userPrincipalName,streetAddress,city,postalCode,mailNickname`);
+  
+  // Background Cache the user profile
+  dbSyncService.upsertAzureUser(user);
+
+  try {
+    const managerData = await graphFetch(`/users/${email}/manager`);
+    user.manager = {
+      displayName: managerData.displayName,
+      mail: managerData.mail || managerData.userPrincipalName,
+    };
+  } catch (e) {
+    user.manager = null;
+  }
+  return user;
+};
+
+export const fetchUserEmails = async (email: string) => {
+  const mailData = await graphFetch(`/users/${email}/messages?$top=50&$select=id,subject,from,receivedDateTime,isRead,body,hasAttachments`);
+  const emails = mailData.value.map((m: any) => ({
+    id: m.id,
+    subject: m.subject,
+    from: m.from,
+    receivedDateTime: m.receivedDateTime,
+    isRead: m.isRead,
+    body: m.body,
+    hasAttachments: m.hasAttachments,
+    attachments: [],
+  }));
+  return { 
+    emails, 
+    totalEmails: mailData["@odata.count"] || emails.length,
+    nextLink: mailData["@odata.nextLink"] 
+  };
+};
+
+export const fetchUserFiles = async (email: string) => {
+  const filesData = await graphFetch(`/users/${email}/drive/root/children?$top=999&$select=id,name,lastModifiedDateTime,webUrl,size,file,folder,@microsoft.graph.downloadUrl`);
+  return filesData.value.map((f: any) => ({
+    id: f.id,
+    name: f.name,
+    lastModifiedDateTime: f.lastModifiedDateTime,
+    webUrl: f.webUrl,
+    size: f.size,
+    file: f.file,
+    folder: f.folder,
+    downloadUrl: f["@microsoft.graph.downloadUrl"],
+  }));
+};
+
+export const fetchUserTeams = async (email: string) => {
+  const teamsData = await graphFetch(`/users/${email}/joinedTeams?$select=id,displayName,description`);
+  return teamsData.value.map((t: any) => ({
+    id: t.id,
+    displayName: t.displayName,
+    description: t.description,
+  }));
+};
+
+export const fetchUserChats = async (email: string, user: GraphUser) => {
+  const chatListData = await graphFetch(`/users/${email}/chats?$top=20&$expand=members`);
+  const chats = await Promise.all(
+    chatListData.value.map(async (c: any) => {
+      const otherMembers = c.members?.filter((m: any) => m.userId !== user.id && m.displayName !== user.displayName) || [];
+      let memberName = "Group Chat";
+      if (c.chatType === "oneOnOne") {
+        memberName = otherMembers[0]?.displayName || otherMembers[0]?.email || "Unknown User";
+      } else if (c.topic) {
+        memberName = c.topic;
+      } else {
+        memberName = otherMembers.map((m: any) => m.displayName).join(", ") || "Group Chat";
+      }
+
+      return {
+        id: c.id,
+        topic: c.topic,
+        chatType: c.chatType,
+        memberName,
+        lastMessagePreview: "Click to load messages",
+        messages: [],
+        nextLink: null, // Loaded on-demand
+      };
+    })
+  );
+  return { chats, nextLink: chatListData["@odata.nextLink"] };
+};
+
+export const fetchUserMemberships = async (email: string) => {
+  const membershipData = await graphFetch(`/users/${email}/transitiveMemberOf?$select=id,displayName`);
+  return membershipData.value
+    .filter((m: any) => m["@odata.type"] === "#microsoft.graph.group" || m["@odata.type"] === "#microsoft.graph.directoryRole")
+    .map((m: any) => ({
+      id: m.id,
+      displayName: m.displayName,
+      "@odata.type": m["@odata.type"],
+    }));
+};
+
+export const fetchAllUserData = async (email: string): Promise<UserData> => {
+  // DEPRECATED: Please use granular fetchers for SWR.
+  // This remains for backward compatibility but is highly inefficient.
+  const user = await fetchCoreProfile(email);
+  const [mailData, files, teams, memberships] = await Promise.all([
+    fetchUserEmails(email),
+    fetchUserFiles(email),
+    fetchUserTeams(email),
+    fetchUserMemberships(email)
+  ]);
+
+  return {
+    user,
+    emails: mailData.emails,
+    emailsNextLink: mailData.nextLink,
+    totalEmails: mailData.totalEmails,
+    events: [],
+    teams,
+    chats: [], // Chats are heavy, fetch separately
+    chatsNextLink: undefined,
+    files,
+    memberships,
+  };
+};
+
+export const fetchGraphChatsPage = async (url: string, user: GraphUser) => {
+  const token = await getAccessToken();
+  const requestUrl = url.startsWith("https://graph.microsoft.com/") 
+    ? url.replace("https://graph.microsoft.com/v1.0", "/microsoft-graph/v1.0")
+    : url;
+
+  const response = await fetch(requestUrl, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  
+  if (!response.ok) throw new Error("Failed to fetch chats");
+  const chatListData = await response.json();
+  
+  const chats: Chat[] = await Promise.all(
+      chatListData.value.map(async (c: any) => {
+        const otherMembers = c.members?.filter(
+          (m: any) => m.userId !== user.id && m.displayName !== user.displayName && m.email !== user.mail
+        ) || [];
+        
+        let memberName = "Group Chat";
+        if (c.members && c.members.length > 0 && otherMembers.length === 0) {
+          memberName = `${user.displayName} (You)`; // Self message/notes
+        } else if (c.chatType === "oneOnOne" && otherMembers.length > 0) {
+          memberName = otherMembers[0].displayName || otherMembers[0].email || "Unknown User";
+        } else if (c.topic) {
+          memberName = c.topic;
+        } else if (otherMembers.length > 0) {
+          memberName = otherMembers.map((m: any) => m.displayName).filter(Boolean).join(", ") || "Group Chat";
+        }
+
+        try {
+          const { messages, nextLink } = await fetchChatMessages(user.mail, c.id);
+
+          return {
+            id: c.id,
+            topic: c.topic,
+            chatType: c.chatType,
+            lastMessagePreview: messages[0]?.content || "Click to view messages",
+            memberName,
+            messages: messages.reverse(),
+            nextLink,
+          };
+        } catch (msgError) {
+          return {
+            id: c.id,
+            topic: c.topic,
+            chatType: c.chatType,
+            lastMessagePreview: "Restricted Access",
+            memberName: `${memberName} (Restricted)`,
+            messages: [],
+          };
+        }
+      })
+    );
+    
+  return {
+    chats,
+    nextLink: chatListData["@odata.nextLink"]
+  };
+};
+
+export const fetchGraphMessagesPage = async (url: string) => {
+  const token = await getAccessToken();
+  const requestUrl = url.startsWith("https://graph.microsoft.com/") 
+    ? url.replace("https://graph.microsoft.com/v1.0", "/microsoft-graph/v1.0")
+    : url;
+  
+  const response = await fetch(requestUrl, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  
+  if (!response.ok) throw new Error("Failed to fetch messages page");
+  const data = await response.json();
+  
+  return {
+    emails: data.value.map((m: any) => ({
+      id: m.id,
+      subject: m.subject,
+      from: m.from,
+      receivedDateTime: m.receivedDateTime,
+      isRead: m.isRead,
+      body: m.body,
+      hasAttachments: m.hasAttachments,
+      attachments: [],
+    })),
+    nextLink: data["@odata.nextLink"]
+  };
+};
+
+export const searchGraphMessages = async (email: string, query: string) => {
+  const token = await getAccessToken();
+  // Using $search parameter for comprehensive mailbox search across subject, body and from
+  const endpoint = `/users/${email}/messages?$search="${encodeURIComponent(query)}"&$top=50&$select=id,subject,from,receivedDateTime,isRead,body,hasAttachments`;
+  const data = await graphFetch(endpoint);
+  
+  return {
+    emails: data.value.map((m: any) => ({
+      id: m.id,
+      subject: m.subject,
+      from: m.from,
+      receivedDateTime: m.receivedDateTime,
+      isRead: m.isRead,
+      body: m.body,
+      hasAttachments: m.hasAttachments,
+      attachments: [],
+    })),
+    nextLink: data["@odata.nextLink"]
+  };
+};
+
+export const fetchDriveFolderContents = async (email: string, folderId: string): Promise<DriveItem[]> => {
+  const data = await graphFetch(`/users/${email}/drive/items/${folderId}/children?$select=id,name,lastModifiedDateTime,webUrl,size,file,folder,@microsoft.graph.downloadUrl`);
+  return data.value.map((f: any) => ({
+    id: f.id,
+    name: f.name,
+    lastModifiedDateTime: f.lastModifiedDateTime,
+    webUrl: f.webUrl,
+    size: f.size,
+    file: f.file,
+    folder: f.folder,
+    downloadUrl: f["@microsoft.graph.downloadUrl"],
+  }));
+};
+
+export const fetchDriveItem = async (email: string, itemId: string): Promise<DriveItem> => {
+  const f = await graphFetch(`/users/${email}/drive/items/${itemId}?$select=id,name,lastModifiedDateTime,webUrl,size,file,folder,@microsoft.graph.downloadUrl`);
+  return {
+    id: f.id,
+    name: f.name,
+    lastModifiedDateTime: f.lastModifiedDateTime,
+    webUrl: f.webUrl,
+    size: f.size,
+    file: f.file,
+    folder: f.folder,
+    downloadUrl: f["@microsoft.graph.downloadUrl"],
+  };
+};
+
+export const fetchDriveItemThumbnail = async (email: string, itemId: string): Promise<string | null> => {
+  try {
+    const response = await graphFetch(`/users/${email}/drive/items/${itemId}/thumbnails`);
+    if (response && response.value && response.value.length > 0) {
+      const thumbs = response.value[0];
+      return thumbs.large?.url || thumbs.medium?.url || thumbs.small?.url || null;
+    }
+  } catch (e) {
+    console.error("Failed to fetch thumbnails", e);
+  }
+  return null;
+};
+
+export const fetchGraphUsers = async (): Promise<GraphUser[]> => {
+  try {
+    const data = await graphFetch("/users?$top=500&$select=id,displayName,mail,userPrincipalName,jobTitle,department,accountEnabled");
+    // Ensure that users returned have basic attributes required by the type
+    return data.value || [];
+  } catch (error) {
+    console.error("Error fetching users list:", error);
+    return [];
+  }
+};
+
+export const fetchDirectoryAudits = async (nextLink?: string): Promise<{ value: any[], nextLink?: string }> => {
+  try {
+    const url = nextLink ? nextLink : "/auditLogs/directoryAudits?$top=30";
+    const data = await graphFetch(url);
+    const value = data.value || [];
+
+    // Sync to persistent audit cache
+    if (value.length > 0) {
+      dbSyncService.syncModuleItems('SYSTEM_DIRECTORY', 'audit_log', value);
+    }
+
+    return {
+      value,
+      nextLink: data["@odata.nextLink"]
+    };
+  } catch (error) {
+    console.error("Error fetching Audit Logs:", error);
+    return { value: [] };
+  }
+};

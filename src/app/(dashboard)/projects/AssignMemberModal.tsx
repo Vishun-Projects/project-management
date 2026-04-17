@@ -37,7 +37,7 @@ export default function AssignMemberModal({ projectId, users }: { projectId: str
             <div className="flex justify-between items-center p-6 border-b border-zinc-100 dark:border-zinc-900 bg-zinc-50 dark:bg-zinc-900/50">
               <h3 className="text-sm font-bold uppercase tracking-widest text-zinc-900 dark:text-white flex items-center gap-3">
                 <UserPlus className="w-4 h-4 text-primary" />
-                Assign Resource
+                Add to Project
               </h3>
               <button type="button" onClick={() => setIsOpen(false)} className="text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200 transition-colors">
                 <X className="w-5 h-5" />
@@ -62,7 +62,7 @@ export default function AssignMemberModal({ projectId, users }: { projectId: str
               </div>
 
               <div className="space-y-2">
-                <label className="text-[10px] font-bold uppercase tracking-normal text-zinc-400">Workspace Role *</label>
+                <label className="text-[10px] font-bold uppercase tracking-normal text-zinc-400">Project Role *</label>
                 <input 
                   name="role" 
                   required
@@ -84,7 +84,7 @@ export default function AssignMemberModal({ projectId, users }: { projectId: str
                   disabled={isPending}
                   className="flex-1 bg-primary text-primary-foreground py-3 rounded-md text-[10px] font-bold uppercase tracking-widest hover:opacity-90 transition-opacity disabled:opacity-50"
                 >
-                  {isPending ? 'Provisioning...' : 'Provision Resource'}
+                  {isPending ? 'Adding...' : 'Add to Team'}
                 </button>
               </div>
             </form>

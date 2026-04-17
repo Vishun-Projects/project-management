@@ -102,7 +102,7 @@ export default function TaskDetailSlideOver({ taskId, onClose }: TaskDetailSlide
   }
 
   async function handleDelete() {
-    if (!task || !confirm('Permanently delete this ticket?')) return;
+    if (!task || !confirm('Permanently delete this task?')) return;
     startTransition(async () => {
       try {
         await deleteTask(task.id);
@@ -277,13 +277,13 @@ export default function TaskDetailSlideOver({ taskId, onClose }: TaskDetailSlide
                 {/* Description */}
                 <section className="space-y-3">
                   <h5 className="text-[11px] font-bold uppercase tracking-widest text-zinc-400 flex items-center gap-2">
-                     <FileText className="w-3.5 h-3.5" /> Technical Specification
+                     <FileText className="w-3.5 h-3.5" /> Task Description
                   </h5>
                   <div className="relative group">
                     <textarea 
                       defaultValue={task.description}
                       onBlur={(e) => handleUpdateField('description', e.target.value)}
-                      placeholder="Add a detailed technical description..."
+                      placeholder="Add a detailed description..."
                       className="w-full min-h-[120px] bg-zinc-50 dark:bg-zinc-900/40 border border-zinc-200 dark:border-zinc-800 rounded-xl p-4 text-sm leading-relaxed text-zinc-700 dark:text-zinc-300 focus:ring-2 focus:ring-zinc-900/5 transition-all resize-none outline-none"
                     />
                   </div>
@@ -396,7 +396,7 @@ export default function TaskDetailSlideOver({ taskId, onClose }: TaskDetailSlide
                            <div className="w-1.5 h-1.5 rounded-full bg-primary" />
                         </div>
                         <div>
-                           <p className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">Ticket created</p>
+                           <p className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">Task created</p>
                            <p className="text-[10px] text-zinc-400 uppercase font-bold mt-0.5">{formatDistanceToNow(new Date(task.created_at))} ago</p>
                         </div>
                      </div>
@@ -452,7 +452,7 @@ export default function TaskDetailSlideOver({ taskId, onClose }: TaskDetailSlide
                         <textarea 
                           value={newComment}
                           onChange={(e) => setNewComment(e.target.value)}
-                          placeholder="Write a technical comment..."
+                          placeholder="Write a comment..."
                           className="w-full bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl px-4 py-3 text-sm focus:ring-2 focus:ring-zinc-900/5 transition-all resize-none outline-none h-24"
                         />
                         <button type="submit" className="absolute bottom-3 right-3 p-2 bg-zinc-900 dark:bg-zinc-50 text-white dark:text-zinc-900 rounded-lg hover:opacity-90 transition-all">

@@ -1,6 +1,10 @@
-import { getTasks, getProject, getProjects, getEpics } from "@/app/actions";
-import { KanbanBoard } from "../../../kanban/KanbanBoard";
-import { notFound } from "next/navigation";
+import { getTasks, getProjects, getAllEpics, getUser } from "@/app/actions";
+import nextDynamic from "next/dynamic";
+import { use } from "react";
+
+const KanbanBoard = nextDynamic(() => import("../../../kanban/KanbanBoard").then(mod => mod.KanbanBoard), {
+  loading: () => <div className="h-screen flex items-center justify-center bg-muted/20 animate-pulse rounded-lg font-bold text-xs uppercase tracking-widest text-zinc-400">Loading Project Board...</div>
+});
 
 export const dynamic = 'force-dynamic';
 
@@ -16,31 +20,30 @@ const COLUMNS = [
 export default async function ProjectBoardPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   
-  // Need to get the actual UUID if id is a short_id
-  const project = await getProject(id);
-  if (!project) notFound();
-
-  const [tasks, projects, epics] = await Promise.all([
-    getTasks(project.id), 
+  const [tasks, projects, epics, userContext] = await Promise.all([
+    getTasks(id, true), // Summary mode for board
     getProjects(),
-    getEpics(project.id)
+    getAllEpics(),
+    getUser()
   ]);
+
+  const user = userContext?.profile || userContext;
+  const settings = ((user as any)?.settings as Record<string, any>) ?? {};
 
   const columns = COLUMNS.map((col) => ({
     ...col,
     tasks: tasks.filter((t: any) => t.column_id === col.id),
   }));
 
-  // Map epics to match KanbanBoard expectations if needed (it expects short_id)
-  const boardEpics = epics.map((e: any) => ({
-    id: e.id,
-    title: e.title,
-    short_id: e.short_id
-  }));
-
   return (
-    <div className="h-[calc(100vh-250px)]">
-      <KanbanBoard initialColumns={columns} projects={projects} epics={boardEpics} />
+    <div className="space-y-6">
+       <KanbanBoard 
+        initialColumns={columns} 
+        projects={projects} 
+        epics={epics} 
+        projectId={id}
+        compactCards={settings.compactCards ?? false} 
+       />
     </div>
   );
 }

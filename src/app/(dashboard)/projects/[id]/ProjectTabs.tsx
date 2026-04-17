@@ -3,37 +3,35 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { cn } from '@/lib/utils';
-import { LayoutDashboard, Kanban, List } from 'lucide-react';
 
 export function ProjectTabs({ projectId }: { projectId: string }) {
   const pathname = usePathname();
   const baseUrl = `/projects/${projectId}`;
   
-  // Determine if active based on exact match or startsWith for children
-  const isOverview = pathname === baseUrl || pathname === `${baseUrl}/`;
-  const isBoard = pathname.includes('/board');
-  const isBacklog = pathname.includes('/backlog');
-
   const tabs = [
-    { label: 'Overview', href: baseUrl, active: isOverview, icon: LayoutDashboard },
-    { label: 'Board', href: `${baseUrl}/board`, active: isBoard, icon: Kanban },
-    { label: 'Backlog', href: `${baseUrl}/backlog`, active: isBacklog, icon: List },
+    { label: 'Overview', href: baseUrl, active: pathname === baseUrl || pathname === `${baseUrl}/` },
+    { label: 'Board', href: `${baseUrl}/board`, active: pathname.includes('/board') },
+    { label: 'Backlog', href: `${baseUrl}/backlog`, active: pathname.includes('/backlog') },
+    { label: 'Sprints', href: `${baseUrl}/sprints`, active: pathname.includes('/sprints') },
+    { label: 'Bugs', href: `${baseUrl}/bugs`, active: pathname.includes('/bugs') },
+    { label: 'Releases', href: `${baseUrl}/releases`, active: pathname.includes('/releases') },
+    { label: 'Reports', href: `${baseUrl}/reports`, active: pathname.includes('/reports') },
+    { label: 'Team', href: `${baseUrl}/team`, active: pathname.includes('/team') },
   ];
 
   return (
-    <div className="flex items-center gap-6 border-b border-zinc-200 dark:border-zinc-800 mb-8 overflow-x-auto no-scrollbar pt-6">
+    <div className="flex items-center gap-1 mt-6 mb-6 overflow-x-auto no-scrollbar pb-2">
       {tabs.map((tab) => (
         <Link
           key={tab.href}
           href={tab.href}
           className={cn(
-            "flex items-center gap-2 pb-3 border-b-2 text-[11px] font-bold uppercase tracking-widest transition-colors whitespace-nowrap",
+            "px-4 py-2 rounded-full text-xs font-semibold tracking-wide transition-all whitespace-nowrap",
             tab.active 
-              ? "border-primary text-primary" 
-              : "border-transparent text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100 hover:border-zinc-300 dark:hover:border-zinc-700"
+              ? "bg-zinc-900 text-white dark:bg-white dark:text-zinc-900 shadow-sm" 
+              : "text-zinc-500 hover:text-zinc-900 hover:bg-zinc-100/50 dark:hover:text-zinc-100 dark:hover:bg-zinc-800/50"
           )}
         >
-          <tab.icon className="w-3.5 h-3.5" />
           {tab.label}
         </Link>
       ))}

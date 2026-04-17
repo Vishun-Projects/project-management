@@ -13,8 +13,8 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
-import { Badge } from "@/components/ui/Badge";
-import { getProject, getEpics, getProjectAssignments, getTeamMembers } from "@/app/actions";
+import { Badge } from "@/components/ui/badge";
+import { getProject, getEpics, getProjectAssignments, getTeamMembers, getTasks } from "@/app/actions";
 import { Project, Epic, User } from "@/types";
 import { notFound } from "next/navigation";
 import CreateEpicModal from "../CreateEpicModal";
@@ -28,19 +28,25 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
     notFound();
   }
 
-  const epics = await getEpics(project.id);
-  const assignments = await getProjectAssignments(project.id);
-  const allUsers = await getTeamMembers();
+  // Blazing Fast: Fetch all independent data in parallel
+  const [epics, assignments, allUsers, tasks] = await Promise.all([
+    getEpics(project.id),
+    getProjectAssignments(project.id),
+    getTeamMembers(),
+    getTasks(project.id, 'summary')
+  ]);
+  
   const projectId = project.short_id || id.toUpperCase();
 
-  // Basic stats logic
-  const completedTaskCount = project.tasks?.filter((t: any) => t.status === 'Done').length || 0;
-  const totalTaskCount = project.tasks?.length || 0;
+  // Basic stats logic mapping to newly fetched summary tasks
+  const completedTaskCount = tasks?.filter((t: any) => t.status === 'Done').length || 0;
+  const totalTaskCount = tasks?.length || 0;
   const completionPercentage = totalTaskCount > 0 ? Math.round((completedTaskCount / totalTaskCount) * 100) : 0;
 
-  const openBugs = project.tasks?.filter((t: any) => t.type === 'Bug' && t.status !== 'Done').length || 0;
-  const openFeatures = project.tasks?.filter((t: any) => t.type === 'Feature' && t.status !== 'Done').length || 0;
-  const openChores = project.tasks?.filter((t: any) => t.type === 'Chore' && t.status !== 'Done').length || 0;
+  const openBugs = tasks?.filter((t: any) => t.type === 'Bug' && t.status !== 'Done').length || 0;
+  const openFeatures = tasks?.filter((t: any) => t.type === 'Feature' && t.status !== 'Done').length || 0;
+  const openChores = tasks?.filter((t: any) => t.type === 'Chore' && t.status !== 'Done').length || 0;
+
 
   return (
     <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
@@ -87,7 +93,7 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
                 })}
                 {epics.length === 0 && (
                   <div className="text-center py-10">
-                     <p className="text-[10px] font-bold text-zinc-400 uppercase tracking-widest">No epics defined for this workspace.</p>
+                     <p className="text-[10px] font-bold text-zinc-400 uppercase tracking-widest">No big features defined for this project.</p>
                   </div>
                 )}
               </div>
@@ -96,10 +102,10 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
            <section className="bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-lg p-8">
               <h3 className="text-xs font-semibold uppercase tracking-normal text-zinc-400 mb-8 border-b border-zinc-100 dark:border-zinc-800 pb-4 flex items-center gap-3">
                 <FileText className="w-4 h-4" />
-                Workspace Activity Stream
+                Project Activity
               </h3>
               <div className="space-y-6">
-                {(project.tasks || []).slice(0, 4).map((task: any) => (
+                {(tasks || []).slice(0, 4).map((task: any) => (
                   <div key={task.id} className="flex gap-4 items-start group">
                     <div className="flex-shrink-0 w-8 h-8 rounded-lg bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 flex items-center justify-center text-zinc-400 group-hover:text-primary transition-colors">
                       <FileText className="w-4 h-4" />
@@ -114,7 +120,7 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
                     </div>
                   </div>
                 ))}
-                {!project.tasks?.length && (
+                {!tasks?.length && (
                    <p className="text-xs text-zinc-500">No recent activity found.</p>
                 )}
               </div>
@@ -225,7 +231,7 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
 
            <div className="bg-primary text-primary-foreground rounded-lg p-6 shadow-md relative overflow-hidden">
              <div className="relative z-10">
-                <h4 className="text-[10px] font-semibold uppercase tracking-normal opacity-80 mb-2">Workspace Insight</h4>
+                <h4 className="text-[10px] font-semibold uppercase tracking-normal opacity-80 mb-2">Project Health</h4>
                 <p className="text-sm font-bold leading-relaxed">
                   {completionPercentage === 100 
                     ? "Node optimization completed. All deployment parameters verified."

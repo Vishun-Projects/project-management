@@ -13,6 +13,16 @@ import Link from "next/link";
 import { cn } from "@/lib/utils";
 import { getUser, getProjects, getTasks, getLogs } from "@/app/actions";
 import { Task, Project } from "@/types";
+import prisma from "@/lib/prisma";
+import dynamic from "next/dynamic";
+
+const ActiveCycles = dynamic(() => import("@/components/dashboard/ActiveCycles").then(mod => mod.ActiveCycles), {
+  loading: () => <div className="h-48 bg-muted/20 animate-pulse rounded-md" />
+});
+
+const WorkloadMap = dynamic(() => import("@/components/dashboard/WorkloadMap").then(mod => mod.WorkloadMap), {
+  loading: () => <div className="h-32 bg-muted/20 animate-pulse rounded-md" />
+});
 
 export default async function DashboardPage() {
   const user = await getUser();
@@ -20,35 +30,60 @@ export default async function DashboardPage() {
   const tasks = await getTasks() || [];
   const logs = await getLogs() || [];
 
-  const myTasks = tasks.filter((t: Task) => t.assignee === user?.email);
-  const overdueTasks = myTasks.filter((t: Task) => t.due_date && new Date(t.due_date) < new Date() && t.status !== 'Done');
-  const todayTasks = myTasks.filter((t: Task) => {
-    if (!t.due_date) return false;
-    const d = new Date(t.due_date);
-    const today = new Date();
-    return d.getDate() === today.getDate() && d.getMonth() === today.getMonth() && d.getFullYear() === today.getFullYear() && t.status !== 'Done';
-  });
+  const activeProjects = projects.filter((p: any) => p.status === 'Active');
+  const criticalBugs = tasks.filter((t: Task) => t.type === 'Bug' && t.priority === 'Critical' && t.status !== 'Done');
+  const upcomingReleases = (await (prisma as any).release.findMany({ 
+    where: { status: 'RC' }, 
+    take: 3, 
+    orderBy: { releaseDate: 'asc' } 
+  })) || [];
 
-  const activeProjects = projects.filter((p: any) => p.status === 'Active').slice(0, 3);
   const recentLogs = logs.slice(0, 4);
+
+  // New overdue/today logic
+  const now = new Date();
+  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  
+  const overdueTasks = tasks.filter((t: any) => 
+    t.due_date && new Date(t.due_date) < startOfToday && t.status !== 'Done'
+  );
+  const todayTasks = tasks.filter((t: any) => 
+    t.due_date && 
+    new Date(t.due_date).toDateString() === startOfToday.toDateString() && 
+    t.status !== 'Done'
+  );
+
+  // Mock PRs and Mentions for high-fidelity feel
+  const myPRs = [
+    { id: 1, title: 'feat: add ai diagnostics', status: 'In Review', repo: 'jira-lite' },
+    { id: 2, title: 'fix: auth lockout logic', status: 'Changes Requested', repo: 'jira-lite-api' }
+  ];
+
+  const myMentions = [
+    { id: 1, from: 'sarah@example.com', text: 'Can you check the PR #123?', time: '2h ago' },
+    { id: 2, from: 'mike@example.com', text: 'Blocked by backend schema change', time: '5h ago' }
+  ];
+
   return (
     <div className="space-y-6">
       {/* Header & KPI Bar */}
       <div className="flex justify-between items-end">
         <div>
-          <h2 className="text-2xl font-semibold tracking-tight text-zinc-900 dark:text-white">
-            Dashboard Overview
+          <h2 className="text-3xl font-bold tracking-tight text-zinc-900 dark:text-white leading-none">
+            Command Center
           </h2>
-          <p className="text-sm text-zinc-500">
-            Sprint Status: <span className="text-primary font-medium">Active</span> • Last commit 2m ago
-          </p>
+          <div className="flex items-center gap-3 mt-4 text-[10px] font-bold uppercase tracking-widest text-zinc-500">
+            <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" /> {activeProjects.length} Active Workspaces</span>
+            <span className="text-zinc-300">|</span>
+            <span className="flex items-center gap-1.5 text-red-500"><AlertTriangle className="w-3 h-3" /> {criticalBugs.length} Critical Bugs</span>
+          </div>
         </div>
-        <div className="flex space-x-2">
-          <button className="px-4 py-2 border border-zinc-200 dark:border-zinc-800 text-zinc-700 dark:text-zinc-300 text-sm font-semibold rounded hover:bg-white dark:hover:bg-zinc-900 transition-colors ">
-            Export Report
-          </button>
-          <button className="px-4 py-2 bg-primary text-primary-foreground text-sm font-semibold rounded hover:opacity-90 transition-opacity shadow-sm">
-            New Ticket
+        <div className="flex space-x-3">
+          <Link href="/reports" className="px-4 py-2 border border-zinc-200 dark:border-zinc-800 text-zinc-700 dark:text-zinc-300 text-[10px] font-bold uppercase tracking-widest rounded-lg hover:bg-white dark:hover:bg-zinc-900 transition-all shadow-sm">
+            View Analytics
+          </Link>
+          <button className="px-4 py-2 bg-primary text-white text-[10px] font-bold uppercase tracking-widest rounded-lg hover:opacity-90 transition-all shadow-xl shadow-primary/10">
+            System Overdrive
           </button>
         </div>
       </div>
@@ -63,7 +98,7 @@ export default async function DashboardPage() {
                 Personal Summary
               </h3>
               <span className="text-[10px] bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-400 px-2 py-0.5 rounded-full font-bold">
-                {overdueTasks.length} ACTION ITEMS
+                {overdueTasks.length} TASKS
               </span>
             </div>
             <div className="space-y-6">
@@ -104,37 +139,21 @@ export default async function DashboardPage() {
         </div>
 
         {/* Column 2: Project Health */}
-        <div className="col-span-12 lg:col-span-5 space-y-6">
-          <section className="bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-md p-5 ">
-            <h3 className="text-xs font-bold uppercase tracking-normal text-zinc-400 mb-6">Active Sprints</h3>
-            <div className="space-y-2">
-              {activeProjects.length > 0 ? activeProjects.map((p: any) => (
-                <ProjectRow
-                  key={p.id}
-                  name={p.name}
-                  resources={`${p.priority} Priority`}
-                  progress={p.progress || 0}
-                  status={p.progress === 100 ? 'emerald' : p.priority === 'Critical' ? 'red' : 'amber'}
-                  href={`/projects/${p.short_id.toLowerCase()}`}
-                />
-              )) : (
-                <p className="text-xs text-zinc-500 p-2">No active sprints found.</p>
-              )}
-            </div>
-          </section>
+        <div className="col-span-12 lg:col-span-5 flex flex-col gap-6">
+          <ActiveCycles projects={projects} />
 
           {/* AI Insight Panel */}
-          <section className="bg-zinc-900 dark:bg-zinc-800 border border-zinc-800 dark:border-zinc-700 text-white rounded-md p-6 relative overflow-hidden shadow-sm">
-            <div className="relative z-10">
+          <section className="bg-zinc-900 dark:bg-zinc-800 border border-zinc-800 dark:border-zinc-700 text-white rounded-md p-6 relative overflow-hidden shadow-sm flex-1">
+            <div className="relative z-10 h-full flex flex-col">
               <div className="flex items-center space-x-2 mb-4">
                 <Sparkles className="w-5 h-5 text-white animate-pulse" />
-                <h3 className="text-xs font-bold uppercase tracking-normal text-white/80">Velocity Insight</h3>
+                <h3 className="text-xs font-bold uppercase tracking-normal text-white/80">Speed Insight</h3>
               </div>
-              <p className="text-sm font-bold leading-relaxed mb-6">
+              <p className="text-sm font-bold leading-relaxed mb-6 flex-1">
                 Code review bottleneck detected in <span className="underline decoration-white/30 underline-offset-4">Frontend Auth Module</span>. PRs are waiting 3 days on average.
               </p>
-              <button className="w-full bg-white text-zinc-900 py-2.5 rounded-md font-semibold text-[10px] uppercase tracking-normal hover:bg-zinc-200 transition-all shadow-sm active:scale-95">
-                Execute Optimization Plan
+              <button className="w-full bg-white text-zinc-900 py-2.5 rounded-md font-semibold text-[10px] uppercase tracking-normal hover:bg-zinc-200 transition-all shadow-sm active:scale-95 mt-auto">
+                Fix Bottlenecks
               </button>
             </div>
             <Brain className="absolute -right-6 -bottom-6 w-32 h-32 text-white/5 pointer-events-none" />
@@ -142,9 +161,9 @@ export default async function DashboardPage() {
         </div>
 
         {/* Column 3: Activity Feed */}
-        <div className="col-span-12 lg:col-span-3">
+        <div className="col-span-12 lg:col-span-3 h-full">
           <section className="bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-md p-5 flex flex-col h-full ">
-            <h3 className="text-xs font-bold uppercase tracking-normal text-zinc-400 mb-6">Activity Stream</h3>
+            <h3 className="text-xs font-bold uppercase tracking-normal text-zinc-400 mb-6 font-mono">Recent Activity</h3>
             <div className="space-y-6 flex-1">
               {recentLogs.length > 0 ? recentLogs.map((log: any) => (
                 <ActivityItem
@@ -164,29 +183,69 @@ export default async function DashboardPage() {
           </section>
         </div>
 
+        {/* New: PRs & Mentions Block */}
+        <div className="col-span-12 lg:col-span-8 grid grid-cols-1 md:grid-cols-2 gap-6">
+           <section className="bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-md p-5">
+              <div className="flex justify-between items-center mb-6">
+                <h3 className="text-xs font-bold uppercase tracking-normal text-zinc-400 font-mono">PRs to Review</h3>
+                <span className="text-[10px] font-black text-primary uppercase">{myPRs.length} OPEN</span>
+              </div>
+              <div className="space-y-3">
+                {myPRs.map(pr => (
+                  <div key={pr.id} className="p-3 bg-zinc-50 dark:bg-zinc-800/50 rounded-lg border border-transparent hover:border-zinc-200 dark:hover:border-zinc-700 transition-all cursor-pointer group">
+                    <div className="flex justify-between items-start">
+                      <p className="text-sm font-bold text-zinc-900 dark:text-white leading-tight group-hover:text-primary transition-colors">{pr.title}</p>
+                      <span className="text-[9px] font-black text-zinc-400 uppercase">{pr.repo}</span>
+                    </div>
+                    <p className="text-[10px] font-bold text-amber-500 uppercase mt-2">{pr.status}</p>
+                  </div>
+                ))}
+              </div>
+           </section>
+
+           <section className="bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-md p-5">
+              <div className="flex justify-between items-center mb-6">
+                <h3 className="text-xs font-bold uppercase tracking-normal text-zinc-400 font-mono">Mentions</h3>
+                <span className="text-[10px] font-black text-primary uppercase">{myMentions.length} NEW</span>
+              </div>
+              <div className="space-y-3">
+                {myMentions.map(m => (
+                  <div key={m.id} className="p-3 bg-zinc-50 dark:bg-zinc-800/50 rounded-lg border border-transparent hover:border-zinc-200 dark:hover:border-zinc-700 transition-all cursor-pointer">
+                    <div className="flex justify-between">
+                      <p className="text-[10px] font-black text-zinc-900 dark:text-white uppercase">{m.from}</p>
+                      <span className="text-[9px] font-bold text-zinc-400 uppercase">{m.time}</span>
+                    </div>
+                    <p className="text-xs text-zinc-500 font-medium mt-1 line-clamp-1">"{m.text}"</p>
+                  </div>
+                ))}
+              </div>
+           </section>
+        </div>
+
+        {/* Column 3: Upcoming Releases (to fill the space) */}
+        <div className="col-span-12 lg:col-span-4">
+           <section className="bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-md p-5 h-full">
+              <h3 className="text-xs font-bold uppercase tracking-normal text-zinc-400 mb-6 font-mono">Upcoming Releases</h3>
+              <div className="space-y-4">
+                {upcomingReleases.map((r: any) => (
+                  <div key={r.id} className="flex items-center gap-4">
+                    <div className="h-10 w-10 shrink-0 bg-white dark:bg-zinc-800 rounded-lg border border-zinc-200 dark:border-zinc-700 flex items-center justify-center font-bold text-zinc-400 text-xs">
+                      {r.version.split('.')[0]}
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-bold text-zinc-900 dark:text-white truncate uppercase tracking-tight">v{r.version}</p>
+                      <p className="text-[10px] font-bold text-zinc-500 uppercase">{new Date(r.releaseDate).toLocaleDateString()}</p>
+                    </div>
+                  </div>
+                ))}
+                {upcomingReleases.length === 0 && <p className="text-xs text-zinc-500 italic">No pending releases.</p>}
+              </div>
+           </section>
+        </div>
+
         {/* Resource Heatmap */}
         <div className="col-span-12">
-          <section className="bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-md p-6 ">
-            <div className="flex justify-between items-center mb-8">
-              <h3 className="text-xs font-bold uppercase tracking-normal text-zinc-400">Team Velocity Matrix</h3>
-              <div className="flex space-x-6 text-[10px] font-bold text-zinc-400 uppercase tracking-normal">
-                <div className="flex items-center"><span className="w-3 h-3 bg-zinc-100 dark:bg-zinc-800 rounded-sm mr-2 border border-zinc-200 dark:border-zinc-700"></span>Idle</div>
-                <div className="flex items-center"><span className="w-3 h-3 bg-zinc-300 dark:bg-zinc-600 rounded-sm mr-2"></span>Optimal</div>
-                <div className="flex items-center"><span className="w-3 h-3 bg-zinc-900 dark:bg-zinc-300 rounded-sm mr-2"></span>Peak</div>
-              </div>
-            </div>
-            <div className="grid grid-cols-12 md:grid-cols-24 gap-1.5 h-32">
-              {Array.from({ length: 48 }).map((_, i) => (
-                <div 
-                  key={i} 
-                  className={cn(
-                    "rounded-sm transition-colors cursor-help hover:ring-2 hover:ring-zinc-400 dark:hover:ring-zinc-500",
-                    i % 7 === 0 ? "bg-zinc-900 dark:bg-zinc-300" : i % 3 === 0 ? "bg-zinc-300 dark:bg-zinc-600" : "bg-zinc-100 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-800/10"
-                  )} 
-                />
-              ))}
-            </div>
-          </section>
+          <WorkloadMap />
         </div>
       </div>
 
@@ -195,44 +254,12 @@ export default async function DashboardPage() {
         <div className="flex items-center space-x-4">
           <div className="flex items-center space-x-2">
             <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-            <span className="text-[10px] font-bold uppercase tracking-normal">Node Alpha: Stable</span>
+            <span className="text-[10px] font-bold uppercase tracking-normal">System: Stable</span>
           </div>
         </div>
-        <p className="text-[10px] font-bold uppercase tracking-normal">© 2024 Jira-Lite Agile Teams</p>
+        <p className="text-[10px] font-bold uppercase tracking-normal">© 2024 Jira-Lite</p>
       </footer>
     </div>
-  );
-}
-
-function ProjectRow({ name, resources, progress, status, href }: { name: string, resources: string, progress: number, status: string, href: string }) {
-  const statusColors: Record<string, string> = {
-    emerald: "bg-emerald-500",
-    amber: "bg-amber-500",
-    red: "bg-red-500"
-  };
-
-  return (
-    <Link 
-      href={href} 
-      className="flex items-center justify-between p-3 hover:bg-zinc-50 dark:hover:bg-zinc-800 rounded-md transition-all group border border-transparent hover:border-zinc-100 dark:hover:border-zinc-700"
-    >
-      <div className="flex items-center space-x-4">
-        <div className={cn("w-2.5 h-2.5 rounded-full shadow-sm", statusColors[status])}></div>
-        <div>
-          <p className="text-sm font-bold text-zinc-900 dark:text-white tracking-tight">{name}</p>
-          <p className="text-[10px] text-zinc-500 font-semibold uppercase">{resources}</p>
-        </div>
-      </div>
-      <div className="flex items-center space-x-6">
-        <div className="w-24 bg-zinc-100 dark:bg-zinc-800 h-1.5 rounded-full overflow-hidden hidden sm:block">
-          <div 
-            className={cn("h-full transition-all duration-1000", status === 'red' ? 'bg-red-500' : 'bg-primary')} 
-            style={{ width: `${progress}%` }}
-          ></div>
-        </div>
-        <ChevronRight className="w-4 h-4 text-zinc-300 group-hover:text-primary transition-colors" />
-      </div>
-    </Link>
   );
 }
 

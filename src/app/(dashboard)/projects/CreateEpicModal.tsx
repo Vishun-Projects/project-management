@@ -15,7 +15,7 @@ export default function CreateEpicModal({ projectId }: { projectId: string }) {
       setIsOpen(false);
     } catch (error) {
       console.error(error);
-      alert('Failed to create epic');
+      alert('Failed to create feature');
     } finally {
       setIsPending(false);
     }
@@ -28,7 +28,7 @@ export default function CreateEpicModal({ projectId }: { projectId: string }) {
         className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-normal text-primary hover:text-primary/80 transition-colors"
       >
         <Plus className="w-3.5 h-3.5" />
-        New Epic
+        New Big Feature
       </button>
 
       {isOpen && (
@@ -37,7 +37,7 @@ export default function CreateEpicModal({ projectId }: { projectId: string }) {
             <div className="flex justify-between items-center p-6 border-b border-zinc-100 dark:border-zinc-900 bg-zinc-50 dark:bg-zinc-900/50">
               <h3 className="text-sm font-bold uppercase tracking-widest text-zinc-900 dark:text-white flex items-center gap-3">
                 <Layers className="w-4 h-4 text-primary" />
-                Define New Epic
+                Define New Big Feature
               </h3>
               <button type="button" onClick={() => setIsOpen(false)} className="text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200 transition-colors">
                 <X className="w-5 h-5" />
@@ -48,7 +48,7 @@ export default function CreateEpicModal({ projectId }: { projectId: string }) {
               <input type="hidden" name="projectId" value={projectId} />
               
               <div className="space-y-2">
-                <label className="text-[10px] font-bold uppercase tracking-normal text-zinc-400">Epic Title *</label>
+                <label className="text-[10px] font-bold uppercase tracking-normal text-zinc-400">Feature Title *</label>
                 <input 
                   name="title" 
                   required 
@@ -61,7 +61,7 @@ export default function CreateEpicModal({ projectId }: { projectId: string }) {
                 <label className="text-[10px] font-bold uppercase tracking-normal text-zinc-400">Description</label>
                 <textarea 
                   name="description" 
-                  placeholder="What is the goal of this epic?"
+                  placeholder="What is the goal of this feature?"
                   rows={3}
                   className="w-full bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-md px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all resize-none"
                 />
@@ -80,7 +80,7 @@ export default function CreateEpicModal({ projectId }: { projectId: string }) {
                   disabled={isPending}
                   className="flex-1 bg-primary text-primary-foreground py-3 rounded-md text-[10px] font-bold uppercase tracking-widest hover:opacity-90 transition-opacity disabled:opacity-50"
                 >
-                  {isPending ? 'Propagating...' : 'Create Epic'}
+                  {isPending ? 'Propagating...' : 'Create Feature'}
                 </button>
               </div>
             </form>

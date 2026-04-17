@@ -1,5 +1,9 @@
-import { getTasks, getProjects, getAllEpics } from "@/app/actions";
-import { KanbanBoard } from "./KanbanBoard";
+import { getTasks, getProjects, getAllEpics, getUser } from "@/app/actions";
+import nextDynamic from "next/dynamic";
+
+const KanbanBoard = nextDynamic(() => import("./KanbanBoard").then(mod => mod.KanbanBoard), {
+  loading: () => <div className="h-screen flex items-center justify-center bg-muted/20 animate-pulse rounded-lg font-bold text-xs uppercase tracking-widest text-zinc-400">Loading Kanban Board...</div>
+});
 
 export const dynamic = 'force-dynamic';
 
@@ -13,16 +17,20 @@ const COLUMNS = [
 ];
 
 export default async function KanbanPage() {
-  const [tasks, projects, epics] = await Promise.all([
+  const [tasks, projects, epics, userContext] = await Promise.all([
     getTasks(), 
     getProjects(),
-    getAllEpics()
+    getAllEpics(),
+    getUser()
   ]);
+
+  const user = userContext?.profile || userContext;
+  const settings = ((user as any)?.settings as Record<string, any>) ?? {};
 
   const columns = COLUMNS.map((col) => ({
     ...col,
     tasks: tasks.filter((t: any) => t.column_id === col.id),
   }));
 
-  return <KanbanBoard initialColumns={columns} projects={projects} epics={epics} />;
+  return <KanbanBoard initialColumns={columns} projects={projects} epics={epics} compactCards={settings.compactCards ?? false} />;
 }

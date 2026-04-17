@@ -1,12 +1,20 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Edit3, X } from 'lucide-react';
-import { updateTeamMember } from '@/app/actions';
+import { updateTeamMember, getRoles } from '@/app/actions';
+import { Role } from '@/types';
 
 export default function EditUserModal({ user }: { user: any }) {
   const [isOpen, setIsOpen] = useState(false);
   const [isPending, setIsPending] = useState(false);
+  const [roles, setRoles] = useState<Role[]>([]);
+
+  useEffect(() => {
+    if (isOpen) {
+      getRoles().then(setRoles);
+    }
+  }, [isOpen]);
 
   async function handleSubmit(formData: FormData) {
     setIsPending(true);
@@ -33,11 +41,11 @@ export default function EditUserModal({ user }: { user: any }) {
       {isOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200 text-left">
           <div className="bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-lg w-full max-w-md shadow-2xl overflow-hidden animate-in zoom-in-95 duration-200">
-            <div className="flex justify-between items-center p-6 border-b border-zinc-100 dark:border-zinc-900 bg-zinc-50 dark:bg-zinc-900/50">
-              <h3 className="text-sm font-bold uppercase tracking-widest text-zinc-900 dark:text-white flex items-center gap-3">
-                <Edit3 className="w-4 h-4 text-primary" />
-                Edit User Node
-              </h3>
+            <div className="px-6 py-4 border-b border-zinc-100 dark:border-zinc-800 flex justify-between items-center bg-zinc-50 dark:bg-zinc-900/50">
+              <div>
+                <h3 className="text-sm font-bold text-zinc-900 dark:text-white uppercase tracking-tight">Edit Member Profile</h3>
+                <p className="text-[10px] text-zinc-400 font-bold uppercase mt-0.5">Modify access levels and identity details</p>
+              </div>
               <button onClick={() => setIsOpen(false)} className="text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200 transition-colors">
                 <X className="w-5 h-5" />
               </button>
@@ -58,16 +66,15 @@ export default function EditUserModal({ user }: { user: any }) {
                 <div className="space-y-2">
                   <label className="text-[10px] font-bold uppercase tracking-normal text-zinc-400">Role</label>
                   <select 
-                    name="role" 
-                    defaultValue={user.role}
+                    name="roleId" 
+                    defaultValue={user.roleId || user.role?.id}
                     required
-                    className="w-full bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-md px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all appearance-none"
+                    className="w-full bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-md px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all appearance-none cursor-pointer"
                   >
-                    <option value="Engineer">Engineer</option>
-                    <option value="Admin">Admin</option>
-                    <option value="Owner">Owner</option>
-                    <option value="Viewer">Viewer</option>
-                    <option value="Superuser">Superuser</option>
+                    <option value="">Select Role...</option>
+                    {roles.map(role => (
+                      <option key={role.id} value={role.id}>{role.name}</option>
+                    ))}
                   </select>
                 </div>
                 <div className="space-y-2">

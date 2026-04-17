@@ -4,10 +4,35 @@ export interface User {
   name: string;
   email: string;
   password_hash?: string;
-  role: string;
+  roleId: string;
+  role?: Role;
   status: string;
   img_url?: string | null;
   created_at?: string;
+}
+
+export interface Role {
+  id: string;
+  name: string;
+  description?: string | null;
+  permissions?: Permission[];
+}
+
+export interface Permission {
+  id: string;
+  name: string;
+  key: string;
+}
+
+export interface Invitation {
+  id: string;
+  email: string;
+  roleId: string;
+  token: string;
+  expiresAt: string | Date;
+  status: 'Pending' | 'Accepted' | 'Expired';
+  createdAt: string | Date;
+  role?: Role;
 }
 
 export interface Project {
@@ -39,6 +64,7 @@ export interface Task {
   column_id: string;
   type: string;
   epic_id?: string | null;
+  sprint_id?: string | null;
   story_points: number;
   due_date?: string | Date | null;
   pr_link?: string | null;
@@ -96,5 +122,29 @@ export interface Log {
   type: string;
   message: string;
   source: string;
+  created_at: string;
+}
+
+export interface Sprint {
+  id: string;
+  short_id: string;
+  project_id: string;
+  name: string;
+  goal?: string | null;
+  start_date: string | Date;
+  end_date: string | Date;
+  status: string;
+  created_at: string;
+  tasks?: Task[];
+}
+
+export interface Release {
+  id: string;
+  short_id: string;
+  project_id: string;
+  version: string;
+  release_date: string | Date;
+  status: string;
+  notes?: string | null;
   created_at: string;
 }

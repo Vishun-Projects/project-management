@@ -4,11 +4,30 @@ import { usePathname } from "next/navigation";
 import { Search, Bell, Settings, ChevronRight, Moon, Sun, User } from "lucide-react";
 import React, { useEffect, useState } from "react";
 import { useTheme } from "next-themes";
+import { SearchPalette } from "./SearchPalette";
+import { useIsFetching, useIsMutating } from "@tanstack/react-query";
+import { Cloud, CloudOff, RefreshCw } from "lucide-react";
 
 export function Header({ user }: { user?: any }) {
   const pathname = usePathname();
   const { theme, setTheme, resolvedTheme } = useTheme();
   const [mounted, setMounted] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const isFetching = useIsFetching();
+  const isMutating = useIsMutating();
+  const [isOnline, setIsOnline] = useState(true);
+
+  useEffect(() => {
+    setIsOnline(navigator.onLine);
+    const handleOnline = () => setIsOnline(true);
+    const handleOffline = () => setIsOnline(false);
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+    return () => {
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+    };
+  }, []);
 
   // Prevent hydration mismatch
   useEffect(() => {
@@ -20,6 +39,7 @@ export function Header({ user }: { user?: any }) {
 
   return (
     <header className="sticky top-0 z-40 w-full bg-white/80 dark:bg-zinc-950/80 backdrop-blur-md border-b border-zinc-200 dark:border-zinc-800 flex justify-between items-center px-6 h-16 transition-all">
+       <SearchPalette open={searchOpen} setOpen={setSearchOpen} />
        {/* Dynamic Breadcrumbs */}
        <div className="flex items-center text-sm font-medium text-zinc-500">
           <span className="text-zinc-900 dark:text-white mr-2">Precision</span>
@@ -36,15 +56,40 @@ export function Header({ user }: { user?: any }) {
 
        {/* Toolbar */}
        <div className="flex items-center gap-4">
-          <div className="relative group hidden md:block">
-            <Search className="absolute left-3 top-1/2 -tranzinc-y-1/2 w-4 h-4 text-zinc-400 group-focus-within:text-zinc-900 dark:group-focus-within:text-white transition-colors" />
-            <input 
-              type="text" 
-              placeholder="Search..." 
-              className="w-64 pl-9 pr-4 py-1.5 bg-zinc-100 dark:bg-zinc-900 border border-transparent rounded-md text-sm focus:border-zinc-300 dark:focus:border-zinc-700 focus:bg-white dark:focus:bg-zinc-950 transition-all outline-none text-zinc-900 dark:text-white placeholder:text-zinc-500"
-            />
+          <div 
+            onClick={() => setSearchOpen(true)}
+            className="relative group hidden md:flex items-center cursor-pointer"
+          >
+            <Search className="absolute left-3 w-4 h-4 text-zinc-400 group-hover:text-zinc-900 dark:group-hover:text-white transition-colors" />
+            <div className="w-64 pl-9 pr-4 py-1.5 bg-zinc-100 dark:bg-zinc-900 border border-transparent rounded-md text-sm text-zinc-500 hover:bg-zinc-200 dark:hover:bg-zinc-800 transition-all flex items-center justify-between">
+              <span>Search...</span>
+              <kbd className="pointer-events-none hidden h-5 select-none items-center gap-1 rounded border bg-muted px-1.5 font-mono text-[10px] font-medium opacity-100 sm:flex">
+                <span className="text-xs">⌘</span>K
+              </kbd>
+            </div>
           </div>
           
+          {mounted && (
+            <div className="flex items-center gap-2 px-3 py-1.5 bg-zinc-100 dark:bg-zinc-900 rounded-md border border-transparent">
+              {!isOnline ? (
+                <div className="flex items-center gap-2 text-rose-500">
+                  <CloudOff className="w-3.5 h-3.5" />
+                  <span className="text-[10px] font-black uppercase tracking-widest hidden lg:inline">Offline</span>
+                </div>
+              ) : (isFetching > 0 || isMutating > 0) ? (
+                <div className="flex items-center gap-2 text-primary">
+                  <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                  <span className="text-[10px] font-black uppercase tracking-widest hidden lg:inline">Syncing</span>
+                </div>
+              ) : (
+                <div className="flex items-center gap-2 text-emerald-500">
+                  <Cloud className="w-3.5 h-3.5" />
+                  <span className="text-[10px] font-black uppercase tracking-widest hidden lg:inline">Synced</span>
+                </div>
+              )}
+            </div>
+          )}
+
           {mounted && (
             <button 
               onClick={() => setTheme(resolvedTheme === 'dark' ? 'light' : 'dark')}

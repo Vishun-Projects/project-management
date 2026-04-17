@@ -1,5 +1,6 @@
 generator client {
   provider = "prisma-client-js"
+  output   = "./client-v3"
 }
 
 datasource db {
@@ -19,12 +20,18 @@ model Project {
   ownerImg       String?  @map("owner_img") @db.VarChar(1000)
   repositoryUrl  String?  @map("repository_url") @db.VarChar(1000)
   techStack      String[] @default([]) @map("tech_stack")
+  wipLimits      Json?    @default("{}") @map("wip_limits")
   progress       Int      @default(0)
   createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   tasks          Task[]
   milestones     Milestone[]
   epics          Epic[]
   assignments    ProjectAssignment[]
+  modules        ProjectModule[]
+  testRuns       TestRun[]
+  sprints        Sprint[]
+  releases       Release[]
+  defects        Defect[]
 
   @@map("projects")
 }
@@ -48,12 +55,19 @@ model Task {
   description    String?   @db.Text
   reproSteps     String?   @map("repro_steps") @db.Text
   acceptanceCriteria String? @map("acceptance_criteria") @db.Text
+  isRegression   Boolean   @default(false) @map("is_regression")
+  dueDate        DateTime? @map("due_date") @db.Timestamptz(6)
   createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   project        Project?  @relation(fields: [projectId], references: [id], onDelete: Cascade)
   epic           Epic?     @relation(fields: [epicId], references: [id], onDelete: SetNull)
   subtasks       Subtask[]
   comments       Comment[]
+  sprintId       String?   @map("sprint_id") @db.Uuid
+  sprint         Sprint?   @relation(fields: [sprintId], references: [id], onDelete: SetNull)
+  defects        Defect[]
 
+  @@index([projectId, status, createdAt])
+  @@index([projectId, assignee])
   @@map("tasks")
 }
 
@@ -100,14 +114,175 @@ model User {
   name           String   @db.VarChar(255)
   email          String   @unique @db.VarChar(255)
   passwordHash   String   @map("password_hash") @db.VarChar(255)
-  role           String   @db.VarChar(50)
-  status         String   @default("Active") @db.VarChar(50)
+  roleId         String?  @map("role_id") @db.Uuid
+  status         String   @default("Active") @db.VarChar(50) // Active, Deactivated
+  mfaEnabled     Boolean  @default(false) @map("mfa_enabled")
+  mfaSecret      String?  @map("mfa_secret") @db.VarChar(255)
   imgUrl         String?  @map("img_url") @db.VarChar(1000)
+  bio            String?  @db.Text
+  settings       Json?    @default("{}")
+  subscription   String   @default("Free") @db.VarChar(50)
   createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  
+  role           Role?    @relation(fields: [roleId], references: [id])
   comments       Comment[]
   assignments    ProjectAssignment[]
+  testRuns       TestRun[] @relation("assigned_runs")
+  createdCases   TestCase[] @relation("created_cases")
 
   @@map("users")
+}
+
+model ProjectModule {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  projectId      String   @map("project_id") @db.Uuid
+  parentId       String?  @map("parent_id") @db.Uuid
+  name           String   @db.VarChar(255)
+  description    String?  @db.Text
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  project        Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  parent         ProjectModule? @relation("sub_modules", fields: [parentId], references: [id])
+  subModules     ProjectModule[] @relation("sub_modules")
+  testCases      TestCase[]
+
+  @@map("project_modules")
+}
+
+model TestCaseTemplate {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name           String   @db.VarChar(255)
+  fields         Json     @default("[]") // Defines structure of TC
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  testCases      TestCase[]
+
+  @@map("test_case_templates")
+}
+
+model TestCase {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  shortId        String   @unique @map("short_id") @db.VarChar(50)
+  moduleId       String   @map("module_id") @db.Uuid
+  templateId     String?  @map("template_id") @db.Uuid
+  creatorId      String   @map("creator_id") @db.Uuid
+  title          String   @db.VarChar(255)
+  priority       String   @default("Medium") @db.VarChar(50)
+  status         String   @default("Active") @db.VarChar(50) // Active, Archived, Draft
+  isLocked       Boolean  @default(false) @map("is_locked")
+  data           Json     @default("{}") // Fields from template
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  module         ProjectModule @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+  template       TestCaseTemplate? @relation(fields: [templateId], references: [id])
+  creator        User @relation("created_cases", fields: [creatorId], references: [id])
+  history        TestCaseHistory[]
+  runResults     TestRunResult[]
+
+  @@map("test_cases")
+}
+
+model TestCaseHistory {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  testCaseId     String   @map("test_case_id") @db.Uuid
+  data           Json     @db.JsonB
+  changedBy      String   @db.VarChar(255)
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  testCase       TestCase @relation(fields: [testCaseId], references: [id], onDelete: Cascade)
+
+  @@map("test_case_history")
+}
+
+model TestRun {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  shortId        String   @unique @map("short_id") @db.VarChar(50)
+  projectId      String   @map("project_id") @db.Uuid
+  assigneeId     String?  @map("assignee_id") @db.Uuid
+  name           String   @db.VarChar(255)
+  status         String   @default("Draft") @db.VarChar(50) // Draft, Active, Completed, Locked
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  project        Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  assignee       User?    @relation("assigned_runs", fields: [assigneeId], references: [id])
+  results        TestRunResult[]
+
+  @@map("test_runs")
+}
+
+model TestRunResult {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  testRunId      String   @map("test_run_id") @db.Uuid
+  testCaseId     String   @map("test_case_id") @db.Uuid
+  status         String   @default("Pending") @db.VarChar(50) // Pending, Pass, Fail, Blocked, NA
+  notes          String?  @db.Text
+  defects        Defect[]
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  testRun        TestRun  @relation(fields: [testRunId], references: [id], onDelete: Cascade)
+  testCase       TestCase @relation(fields: [testCaseId], references: [id], onDelete: Cascade)
+
+  @@unique([testRunId, testCaseId])
+  @@map("test_run_results")
+}
+
+model Defect {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  shortId        String   @unique @map("short_id") @db.VarChar(50)
+  resultId       String?  @map("result_id") @db.Uuid
+  title          String   @db.VarChar(255)
+  description    String?  @db.Text
+  severity       String   @db.VarChar(50)
+  environment    String?  @db.VarChar(50)
+  status         String   @default("New") @db.VarChar(50)
+  taskId         String?  @map("task_id") @db.Uuid
+  projectId      String?  @map("project_id") @db.Uuid
+  isRegression   Boolean  @default(false) @map("is_regression")
+  evidencePaths  String[] @default([]) @map("evidence_paths")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  project        Project? @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  result         TestRunResult? @relation(fields: [resultId], references: [id], onDelete: SetNull)
+  task           Task?          @relation(fields: [taskId], references: [id], onDelete: SetNull)
+
+  @@index([projectId, severity])
+  @@map("defects")
+}
+
+model Role {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name           String   @unique @db.VarChar(50)
+  description    String?  @db.Text
+  permissions    Permission[]
+  users          User[]
+  invitations    Invitation[]
+
+  @@map("roles")
+}
+
+model Permission {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name           String   @db.VarChar(100)
+  key            String   @unique @db.VarChar(100)
+  roles          Role[]
+
+  @@map("permissions")
+}
+
+model Invitation {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  email          String   @db.VarChar(255)
+  roleId         String   @map("role_id") @db.Uuid
+  token          String   @unique @db.VarChar(255)
+  expiresAt      DateTime @map("expires_at") @db.Timestamptz(6)
+  status         String   @default("Pending") @db.VarChar(50)
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  role           Role     @relation(fields: [roleId], references: [id])
+
+  @@map("invitations")
 }
 
 model Log {
@@ -158,5 +333,39 @@ model ProjectAssignment {
   user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([projectId, userId])
+  @@index([userId])
   @@map("project_assignments")
 }
+
+model Sprint {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  shortId        String   @unique @map("short_id") @db.VarChar(50)
+  projectId      String   @map("project_id") @db.Uuid
+  name           String   @db.VarChar(255)
+  goal           String?  @db.Text
+  startDate      DateTime @map("start_date") @db.Timestamptz(6)
+  endDate        DateTime @map("end_date") @db.Timestamptz(6)
+  status         String   @default("Active") @db.VarChar(50) // Active, Closed, Future
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  project        Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  tasks          Task[]
+
+  @@index([projectId, status])
+  @@map("sprints")
+}
+
+model Release {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  shortId        String   @unique @map("short_id") @db.VarChar(50)
+  projectId      String   @map("project_id") @db.Uuid
+  version        String   @db.VarChar(50)
+  releaseDate    DateTime @map("release_date") @db.Timestamptz(6)
+  status         String   @default("Live") @db.VarChar(50) // Live, Archived, RC
+  notes          String?  @db.Text
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  project        Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([projectId, status])
+  @@map("releases")
+}
+

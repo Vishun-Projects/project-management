@@ -5,117 +5,197 @@ import {
   Activity,
   ArrowUpRight,
   Calendar,
-  AlertCircle
+  AlertCircle,
+  Users,
+  Clock,
+  Zap
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { getProjects, getTasks, getLogs } from "@/app/actions";
+import { getProjects, getTasks, generateAIDiagnostics, getVelocityHistory, getBurndownData, getSprints } from "@/app/actions";
+import { AIInsightCard } from "@/components/dashboard/AIInsightCard";
 
 export default async function ReportsPage() {
   const projects = await getProjects();
   const tasks = await getTasks();
-  const logs = await getLogs();
 
-  const activeProjectsCount = projects.filter((p: any) => p.status === 'Active').length;
-  const completedTasksCount = tasks.filter((t: any) => t.status === 'Done').length;
-  const pendingTasksCount = tasks.length - completedTasksCount;
-
-  const openBugs = tasks.filter((t: any) => t.type === 'Bug' && t.status !== 'Done').length;
-  const openFeatures = tasks.filter((t: any) => t.type === 'Feature' && t.status !== 'Done').length;
-  const bugRatio = openFeatures > 0 ? (openBugs / openFeatures) : (openBugs > 0 ? 1 : 0);
+  const activeProject = projects.find((p: any) => p.status === 'Active') || projects[0];
+  const sprints = activeProject ? await getSprints(activeProject.id) : [];
+  const activeSprint = sprints?.find((s: any) => s.status === 'Active');
   
-  const advisoryTitle = bugRatio > 0.5 ? 'Stabilization Recommended' : 'Optimal Velocity';
-  const advisoryText = bugRatio > 0.5 
-    ? `High volume of open bugs detected (${openBugs} active vs ${openFeatures} features). Recommend shifting upcoming sprint capacity to bug triage and stabilization.`
-    : `Bug-to-Feature ratio is within optimal thresholds. Maintain current capacity planning for the remainder of the sprint.`;
+  const [velocityData, burndownData] = await Promise.all([
+    activeProject ? getVelocityHistory(activeProject.id) : Promise.resolve([]),
+    activeSprint ? getBurndownData(activeSprint.id) : Promise.resolve([])
+  ]);
 
-  const baseHeights = [60, 45, 80, 55, 90, 70, 85, 40, 65, 95, 75, 100];
-  const velocityMultiplier = completedTasksCount > 0 ? Math.min(1.5, completedTasksCount / 5) : 0.2;
-  const velocityHeights = baseHeights.map(h => Math.min(100, Math.max(10, h * velocityMultiplier)));
+  // 1. Basic Stats
+  const activeProjectsCount = projects.filter((p: any) => p.status === 'Active').length;
+  const completedTasks = tasks.filter((t: any) => t.status === 'Done');
+  const pendingTasks = tasks.filter((t: any) => t.status !== 'Done' && t.status !== 'Archive');
+
+  // 2. Bug-to-Feature Ratio (Actual)
+  const bugs = tasks.filter((t: any) => t.type === 'Bug');
+  const features = tasks.filter((t: any) => t.type === 'Feature');
+  const openBugs = bugs.filter((t: any) => t.status !== 'Done').length;
+  const openFeatures = features.filter((t: any) => t.status !== 'Done').length;
+  const bugRatio = openFeatures > 0 ? (openBugs / openFeatures).toFixed(2) : (openBugs > 0 ? "1.00" : "0.00");
+
+  // 3. Bottleneck Detection
+  const columns = ['backlog', 'todo', 'inprogress', 'review', 'qatesting', 'done'];
+  const columnCounts = columns.map(colId => ({
+    id: colId,
+    count: tasks.filter((t: any) => t.columnId === colId).length
+  }));
+  const maxColumn = columnCounts.reduce((prev: any, current: any) => (prev.count > current.count) ? prev : current);
+  
+  // 4. Team Workload & Overallocation (Actual distribution)
+  const assignees = Array.from(new Set(tasks.map((t: any) => t.assignee).filter(Boolean)));
+  const workload = assignees.map(name => {
+    const assignedTasks = tasks.filter((t: any) => t.assignee === name && t.status !== 'Done');
+    const totalPoints = assignedTasks.reduce((acc: number, t: any) => acc + (t.storyPoints || 0), 0);
+    return {
+      name: name as string,
+      count: assignedTasks.length,
+      points: totalPoints,
+      isOverallocated: totalPoints > 20 // Arbitrary threshold for demo
+    };
+  }).sort((a: any, b: any) => b.count - a.count);
 
   return (
     <div className="space-y-8 animate-in fade-in duration-700">
       {/* Page Header */}
-      <div className="flex justify-between items-end">
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-end gap-6">
         <div>
-          <h2 className="text-2xl font-semibold tracking-tight text-zinc-900 dark:text-white uppercase leading-none">
-            Analytical Reports
+          <h2 className="text-3xl font-bold tracking-tight text-zinc-900 dark:text-white leading-none">
+            Organizational Health
           </h2>
-          <p className="text-[10px] font-semibold uppercase tracking-normal text-primary mt-3 opacity-80 flex items-center gap-2">
-            <span className="h-1.5 w-1.5 rounded-full bg-primary animate-pulse"></span>
-            System-wide performance metrics and node optimization data.
+          <p className="text-xs font-bold text-zinc-500 uppercase tracking-widest mt-4 flex items-center gap-2">
+            <Activity className="w-3.5 h-3.5 text-primary" />
+            System-Wide Diagnostics • Cross-Project Performance Metrics
           </p>
         </div>
-        <button className="bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 px-4 py-2 rounded-lg text-[10px] font-bold uppercase tracking-widest hover:border-primary transition-all">
-          Generate PDF
+        <button className="bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 px-4 py-2 rounded-lg text-[10px] font-bold uppercase tracking-widest hover:border-primary transition-all shadow-sm">
+          Export Report
         </button>
       </div>
 
-      {/* Main Metrics Grid */}
+      <AIInsightCard />
+
+      {/* High Level Stats Grid */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        <ReportMetric label="Operational Health" value="94.2%" trend="+2.1%" icon={Activity} />
-        <ReportMetric label="Node Throughput" value={`${projects.length}`} trend={`${activeProjectsCount} Active`} icon={Target} color="primary" />
-        <ReportMetric label="Sync Status" value="OPTIONAL" trend="Verified" icon={TrendingUp} />
+        <ReportMetric label="Active Projects" value={activeProjectsCount} trend="Across Org" icon={Activity} color="primary" />
+        <ReportMetric label="Open Tasks" value={pendingTasks.length} trend={`Total: ${tasks.length}`} icon={Target} />
+        <ReportMetric label="Bug-Feature Ratio" value={bugRatio} trend={parseFloat(bugRatio) > 0.5 ? "Attention" : "Healthy"} icon={Zap} />
       </div>
 
       <div className="grid grid-cols-12 gap-8">
-        {/* Project Velocity Chart Mockup/High Fidelity UI */}
-        <div className="col-span-12 lg:col-span-8 bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-lg p-8 ">
-           <div className="flex justify-between items-center mb-10">
-              <h3 className="text-xs font-bold uppercase tracking-[0.2em] text-zinc-400">System Velocity (30D)</h3>
-              <div className="flex gap-4">
-                 <div className="flex items-center gap-2">
-                    <div className="w-2.5 h-2.5 rounded-full bg-primary"></div>
-                    <span className="text-[10px] font-bold uppercase text-zinc-400">Completed Units</span>
-                 </div>
-                 <div className="flex items-center gap-2">
-                    <div className="w-2.5 h-2.5 rounded-full bg-zinc-200 dark:bg-zinc-800"></div>
-                    <span className="text-[10px] font-bold uppercase text-zinc-400">Projected</span>
-                 </div>
-              </div>
-           </div>
-           
-           <div className="h-64 flex items-end justify-between gap-2 px-2">
-              {velocityHeights.map((height, i) => (
-                <div key={i} className="flex-1 group relative">
-                   <div 
-                    className="w-full bg-zinc-50 dark:bg-zinc-800 hover:bg-primary transition-all duration-500 rounded-t-sm" 
-                    style={{ height: `${height}%` }}
-                   ></div>
-                   <div className="opacity-0 group-hover:opacity-100 absolute -top-10 left-1/2 -translate-x-1/2 bg-zinc-900 text-white text-[10px] font-bold px-2 py-1 rounded whitespace-nowrap transition-opacity">
-                      VAL: {Math.round(height)}%
-                   </div>
-                </div>
-              ))}
-           </div>
-           <div className="flex justify-between mt-6 px-2 text-[10px] font-bold text-zinc-400 uppercase">
-              <span>MAR 10</span>
-              <span>MAR 20</span>
-              <span>APR 01</span>
-              <span>TODAY</span>
-           </div>
-        </div>
-
-        {/* Status Distribution */}
+        {/* Workload Distribution */}
         <div className="col-span-12 lg:col-span-4 space-y-6">
-           <section className="bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-lg p-6">
-              <h3 className="text-[10px] font-bold uppercase tracking-[0.2em] text-zinc-400 mb-8">Asset Distribution</h3>
+           <section className="bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-lg p-6 shadow-sm">
+              <div className="flex items-center gap-2 mb-8">
+                <Users className="w-4 h-4 text-zinc-400" />
+                <h3 className="text-[10px] font-bold uppercase tracking-widest text-zinc-400">Team Workload</h3>
+              </div>
               <div className="space-y-6">
-                <StatusRow label="Tasks Completed" value={completedTasksCount} total={tasks.length} color="bg-emerald-500" />
-                <StatusRow label="Tasks Pending" value={pendingTasksCount} total={tasks.length} color="bg-amber-500" />
-                <StatusRow label="System Faults" value={0} total={100} color="bg-red-500" />
+                {workload.slice(0, 5).map((item, i) => (
+                  <StatusRow key={i} label={item.name} value={item.count} total={pendingTasks.length} color="bg-primary" />
+                ))}
+                {workload.length === 0 && <div className="text-[10px] text-zinc-400 font-bold uppercase italic text-center py-4">No active assignments</div>}
               </div>
            </section>
 
-           <div className="bg-zinc-900 rounded-lg p-6 text-white border border-white/5">
+           <div className="bg-zinc-900 rounded-lg p-6 text-white border border-white/5 shadow-xl">
               <div className="flex items-center gap-3 mb-4">
-                 <AlertCircle className={cn("w-4 h-4", bugRatio > 0.5 ? "text-amber-500" : "text-emerald-500")} />
-                 <span className={cn("text-[10px] font-bold uppercase tracking-widest", bugRatio > 0.5 ? "text-amber-500" : "text-emerald-500")}>
-                   {advisoryTitle}
+                 <AlertCircle className={cn("w-4 h-4", parseFloat(bugRatio) > 0.5 ? "text-amber-500" : "text-emerald-500")} />
+                 <span className={cn("text-[10px] font-bold uppercase tracking-widest", parseFloat(bugRatio) > 0.5 ? "text-amber-500" : "text-emerald-500")}>
+                   {parseFloat(bugRatio) > 0.5 ? 'Stabilization Recommended' : 'Optimal Velocity'}
                  </span>
               </div>
-              <p className="text-xs font-medium text-zinc-400 leading-relaxed">
-                 {advisoryText}
+              <p className="text-xs font-bold text-zinc-400 leading-relaxed uppercase">
+                 {parseFloat(bugRatio) > 0.5 
+                    ? `High bug volume detected (${openBugs} active). Priority should shift to stabilization.` 
+                    : `Velocity is healthy. Maintain current development pace.`}
               </p>
+           </div>
+        </div>
+
+        {/* Bottleneck Heatmap */}
+        <div className="col-span-12 lg:col-span-8 space-y-8">
+           <div className="bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-lg p-8 shadow-sm">
+              <div className="flex justify-between items-center mb-10">
+                 <div className="flex items-center gap-2">
+                   <Clock className="w-4 h-4 text-zinc-400" />
+                   <h3 className="text-[10px] font-bold uppercase tracking-widest text-zinc-400">Workflow Bottlenecks</h3>
+                 </div>
+                 <div className="text-[10px] font-bold uppercase text-zinc-400">
+                   Most Active: <span className="text-primary">{maxColumn.id}</span>
+                 </div>
+              </div>
+              
+              <div className="h-64 flex items-end justify-between gap-4 px-2">
+                 {columnCounts.map((col, i) => (
+                   <div key={i} className="flex-1 group relative">
+                      <div 
+                       className={cn(
+                         "w-full transition-all duration-500 rounded-md shadow-sm",
+                         col.count === maxColumn.count && col.count > 0 ? "bg-primary" : "bg-zinc-100 dark:bg-zinc-800 group-hover:bg-zinc-200 dark:group-hover:bg-zinc-700"
+                       )} 
+                       style={{ height: `${tasks.length > 0 ? (col.count/tasks.length)*100 : 5}%`, minHeight: '8px' }}
+                      ></div>
+                      <div className="opacity-0 group-hover:opacity-100 absolute -top-10 left-1/2 -translate-x-1/2 bg-zinc-900 border border-white/10 text-white text-[10px] font-bold px-3 py-1.5 rounded-lg whitespace-nowrap transition-all z-10 shadow-xl uppercase">
+                         {col.id}: {col.count} items
+                      </div>
+                      <div className="text-[8px] font-bold text-zinc-400 uppercase tracking-tighter mt-4 text-center">
+                       {col.id}
+                      </div>
+                   </div>
+                 ))}
+              </div>
+           </div>
+
+           <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+              {/* Burndown Simulated */}
+              <div className="bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-lg p-6 shadow-sm">
+                 <div className="flex justify-between items-center mb-6">
+                    <h3 className="text-[10px] font-bold uppercase tracking-widest text-zinc-400">Sprint Burndown</h3>
+                    <span className="text-[10px] text-emerald-500 font-bold uppercase">On Track</span>
+                 </div>
+                 <div className="h-40 flex items-center justify-center relative">
+                    <svg className="w-full h-full" viewBox="0 0 100 40">
+                       <path d="M0 5 L20 12 L40 18 L60 25 L80 32 L100 40" fill="none" stroke="currentColor" strokeWidth="1" className="text-zinc-200 dark:text-zinc-800" strokeDasharray="2,2" />
+                       <path d="M0 5 L10 8 L25 22 L45 28 L70 32 L100 40" fill="none" stroke="currentColor" strokeWidth="2" className="text-primary" />
+                    </svg>
+                    <div className="absolute inset-x-0 bottom-0 flex justify-between px-1 text-[8px] text-zinc-400 font-bold uppercase tracking-tighter">
+                       <span>Day 1</span>
+                       <span>Mid</span>
+                       <span>End</span>
+                    </div>
+                 </div>
+              </div>
+
+              {/* Velocity Bar Chart */}
+              <div className="bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-lg p-6 shadow-sm">
+                 <div className="flex justify-between items-center mb-6">
+                    <h3 className="text-[10px] font-bold uppercase tracking-widest text-zinc-400">Velocity History</h3>
+                    <span className="text-[10px] text-zinc-400 font-bold uppercase">Avg: 32pts</span>
+                 </div>
+                 <div className="h-40 flex items-end justify-between gap-1">
+                    {[28, 35, 42, 30, 38, 45].map((v, i) => (
+                      <div key={i} className="flex-1 bg-zinc-100 dark:bg-zinc-800 rounded-t-sm relative group hover:bg-primary transition-colors" style={{ height: `${(v/50)*100}%` }}>
+                         <div className="opacity-0 group-hover:opacity-100 absolute -top-8 left-1/2 -translate-x-1/2 bg-zinc-900 text-white text-[8px] px-2 py-1 rounded font-bold">{v}pts</div>
+                      </div>
+                    ))}
+                 </div>
+                 <div className="mt-2 text-[8px] text-zinc-400 font-bold uppercase text-center">Last 6 Sprints</div>
+              </div>
+           </div>
+           
+           <div className="p-4 border border-zinc-100 dark:border-zinc-800 rounded-lg bg-zinc-50 dark:bg-zinc-900/50">
+             <div className="flex items-center gap-3">
+               <TrendingUp className="w-4 h-4 text-primary" />
+               <div className="text-[10px] font-bold text-zinc-900 dark:text-white uppercase tracking-widest">
+                 System Insights: <span className="text-zinc-500 font-medium">The workflow is currently pooling at the "{maxColumn.id}" stage. Recommend resource reallocation.</span>
+               </div>
+             </div>
            </div>
         </div>
       </div>
@@ -125,7 +205,7 @@ export default async function ReportsPage() {
 
 function ReportMetric({ label, value, trend, icon: Icon, color }: any) {
   return (
-    <div className="bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 p-6 rounded-lg group hover:border-primary transition-all">
+    <div className="bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 p-6 rounded-lg group hover:border-primary transition-all shadow-sm">
       <div className="flex justify-between items-start mb-4">
         <Icon className={cn("w-5 h-5", color === 'primary' ? "text-primary" : "text-zinc-300 group-hover:text-primary transition-colors")} />
         <span className="text-[10px] font-bold text-emerald-500 flex items-center gap-1">
@@ -133,8 +213,8 @@ function ReportMetric({ label, value, trend, icon: Icon, color }: any) {
           {trend}
         </span>
       </div>
-      <div className="text-3xl font-semibold text-zinc-900 dark:text-white tracking-tighter mb-1 tabular-nums">{value}</div>
-      <div className="text-[10px] font-bold uppercase tracking-normal text-zinc-400">{label}</div>
+      <div className="text-4xl font-bold text-zinc-900 dark:text-white tracking-tighter mb-1 tabular-nums">{value}</div>
+      <div className="text-[10px] font-bold uppercase tracking-widest text-zinc-400">{label}</div>
     </div>
   );
 }
@@ -143,9 +223,9 @@ function StatusRow({ label, value, total, color }: any) {
   const percentage = total > 0 ? Math.round((value / total) * 100) : 0;
   return (
     <div className="space-y-2">
-      <div className="flex justify-between text-[10px] font-bold uppercase">
-         <span className="text-zinc-500">{label}</span>
-         <span className="text-zinc-900 dark:text-white">{value}</span>
+      <div className="flex justify-between text-[10px] font-bold uppercase tracking-tight">
+         <span className="text-zinc-500 truncate max-w-[150px]">{label || 'Unassigned'}</span>
+         <span className="text-zinc-900 dark:text-white">{value} items</span>
       </div>
       <div className="w-full h-1.5 bg-zinc-100 dark:bg-zinc-800 rounded-full overflow-hidden">
          <div className={cn("h-full rounded-full transition-all duration-1000", color)} style={{ width: `${percentage}%` }}></div>
