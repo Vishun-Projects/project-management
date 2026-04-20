@@ -52,10 +52,10 @@ export const mockUserData: UserData = {
     isRead: i > 2,
     body: { contentType: "html", content: emailBodies[i] },
     attachments: i === 6 ? [
-      { id: "att-1", name: "Q3-Budget.xlsx", contentType: "application/vnd.ms-excel", size: 245000 },
+      { id: "att-1", name: "Q3-Budget.xlsx", contentType: "application/vnd.ms-excel", size: 245000, isInline: false },
     ] : i === 9 ? [
-      { id: "att-2", name: "Engineering-Report-March.pdf", contentType: "application/pdf", size: 1800000 },
-      { id: "att-3", name: "Metrics-Dashboard.png", contentType: "image/png", size: 520000 },
+      { id: "att-2", name: "Engineering-Report-March.pdf", contentType: "application/pdf", size: 1800000, isInline: false },
+      { id: "att-3", name: "Metrics-Dashboard.png", contentType: "image/png", size: 520000, isInline: false },
     ] : [],
   })),
   totalEmails: 1247,

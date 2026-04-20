@@ -19,6 +19,30 @@ import { toast } from "sonner";
 import { Loader2 } from "lucide-react";
 import { parseLdapDate, formatToLdapDate, extractLdapId } from "@/lib/ldap-utils";
 
+interface LdapFormData {
+  givenName: string;
+  middleName: string;
+  sn: string;
+  displayName: string;
+  mail: string;
+  sAMAccountName: string;
+  password?: string;
+  employeeID: string;
+  department: string;
+  title: string;
+  physicalDeliveryOfficeName: string;
+  mobile: string;
+  manager: string;
+  wpLevel: string;
+  wpWorkType: string;
+  wpBirthDate: string;
+  wpJoinDate: string;
+  wpGender: string;
+  wpMaritalStatus: string;
+  userAccountControl: string;
+  wppersonalemail?: string;
+}
+
 interface LdapUserDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -30,7 +54,7 @@ export default function LdapUserDialog({ open, onOpenChange, user, onSuccess }: 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const isEdit = !!user;
 
-  const [formData, setFormData] = useState<any>({
+  const [formData, setFormData] = useState<LdapFormData>({
     givenName: "",
     middleName: "",
     sn: "",
@@ -50,7 +74,7 @@ export default function LdapUserDialog({ open, onOpenChange, user, onSuccess }: 
     wpJoinDate: "",
     wpGender: "1",
     wpMaritalStatus: "1",
-    userAccountControl: "514", // Default: Normal Account, Disabled? (ad.php logic adds/subs this)
+    userAccountControl: "514",
   });
 
   useEffect(() => {
@@ -107,7 +131,7 @@ export default function LdapUserDialog({ open, onOpenChange, user, onSuccess }: 
     setFormData(prev => ({ ...prev, [name]: value }));
   };
 
-  const handleSelectChange = (name: string, value: string) => {
+  const handleSelectChange = (name: keyof LdapFormData, value: string) => {
     setFormData(prev => ({ ...prev, [name]: value }));
   };
 

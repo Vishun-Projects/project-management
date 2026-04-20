@@ -217,7 +217,7 @@ export function MasteryDashboard() {
                 { t: "Technical Design", d: "The architecture, integrations, and failure handling decisions.", b: "Spec" },
                 { t: "Acceptance Checklist", d: "The final line between 'done' and 'almost done'.", b: "Check" }
               ].map((doc, i) => (
-                <ListRow key={i} number={String(i+1).padStart(2, '0')} title={doc.t} desc={doc.desc} badge={doc.b} />
+                <ListRow key={i} number={String(i+1).padStart(2, '0')} title={doc.t} desc={doc.d} badge={doc.b} />
               ))}
             </ListContainer>
           </div>

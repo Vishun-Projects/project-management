@@ -275,19 +275,19 @@ const UsersTable = ({
                     {isLdap && (
                       <>
                         <TableCell className="text-center px-2 py-4">
-                           <StatusIndicator active={isAD} label="Account Disabled" activeColor="red" onClick={() => onToggleStatus?.(user.dn, uac, 'ad', isAD)} />
+                           <StatusIndicator active={!!isAD} label="Account Disabled" activeColor="red" onClick={() => onToggleStatus?.(user.dn, uac, 'ad', !!isAD)} />
                         </TableCell>
                         <TableCell className="text-center px-2 py-4">
-                           <StatusIndicator active={isLocked} label="Account Locked" activeColor="red" onClick={() => isLocked && onToggleStatus?.(user.dn, uac, 'al', isLocked)} />
+                           <StatusIndicator active={!!isLocked} label="Account Locked" activeColor="red" onClick={() => isLocked && onToggleStatus?.(user.dn, uac, 'al', !!isLocked)} />
                         </TableCell>
                         <TableCell className="text-center px-2 py-4">
-                           <StatusIndicator active={isPNE} label="Password Never Expires" onClick={() => onToggleStatus?.(user.dn, uac, 'pne', isPNE)} />
+                           <StatusIndicator active={!!isPNE} label="Password Never Expires" onClick={() => onToggleStatus?.(user.dn, uac, 'pne', !!isPNE)} />
                         </TableCell>
                         <TableCell className="text-center px-2 py-4">
-                           <StatusIndicator active={isMCP} label="Must Change Password" activeColor="red" onClick={() => onToggleStatus?.(user.dn, uac, 'umcp', isMCP)} />
+                           <StatusIndicator active={!!isMCP} label="Must Change Password" activeColor="red" onClick={() => onToggleStatus?.(user.dn, uac, 'umcp', !!isMCP)} />
                         </TableCell>
                         <TableCell className="text-center px-2 py-4">
-                           <StatusIndicator active={isCCP} label="Cannot Change Password" onClick={() => onToggleStatus?.(user.dn, uac, 'uccp', isCCP)} />
+                           <StatusIndicator active={!!isCCP} label="Cannot Change Password" onClick={() => onToggleStatus?.(user.dn, uac, 'uccp', !!isCCP)} />
                         </TableCell>
                       </>
                     )}

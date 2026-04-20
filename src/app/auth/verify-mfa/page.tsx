@@ -1,12 +1,12 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, Suspense } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import { ShieldCheck, Loader2, AlertCircle, ArrowLeft } from "lucide-react";
 import { verifyMfaOtp } from "@/app/actions";
 import { cn } from "@/lib/utils";
 
-export default function VerifyMfaPage() {
+function VerifyMfaForm() {
   const searchParams = useSearchParams();
   const router = useRouter();
   const [otp, setOtp] = useState("");
@@ -96,5 +96,13 @@ export default function VerifyMfaPage() {
         </div>
       </div>
     </div>
+  );
+}
+
+export default function VerifyMfaPage() {
+  return (
+    <Suspense fallback={<div className="min-h-screen flex items-center justify-center bg-zinc-50 dark:bg-zinc-950"><Loader2 className="w-8 h-8 animate-spin text-primary" /></div>}>
+      <VerifyMfaForm />
+    </Suspense>
   );
 }

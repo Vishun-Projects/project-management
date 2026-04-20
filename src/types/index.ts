@@ -76,6 +76,8 @@ export interface Task {
   created_at: string;
   subtasks?: Subtask[];
   comments?: Comment[];
+  projects?: { name: string } | null;
+  tags?: string[] | null;
 }
 
 export interface Epic {

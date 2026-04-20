@@ -33,7 +33,7 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
     getEpics(project.id),
     getProjectAssignments(project.id),
     getTeamMembers(),
-    getTasks(project.id, 'summary')
+    getTasks(project.id, true)
   ]);
   
   const projectId = project.short_id || id.toUpperCase();
