@@ -1443,7 +1443,7 @@ export async function uploadProfilePicture(formData: FormData) {
   const bytes = await file.arrayBuffer();
   const buffer = Buffer.from(bytes);
   
-  await writeFile(join(uploadDir, filename), buffer);
+  await writeFile(join(/*turbopackIgnore: true*/ uploadDir, filename), buffer);
 
   const publicUrl = `/avatars/${filename}`;
 
@@ -1757,7 +1757,7 @@ export async function createDefect(formData: FormData) {
       if (file.size === 0) continue;
       const buffer = Buffer.from(await file.arrayBuffer());
       const fileName = `${Date.now()}-${file.name.replace(/\s+/g, '_')}`;
-      const filePath = join(uploadDir, fileName);
+      const filePath = join(/*turbopackIgnore: true*/ uploadDir, fileName);
       await writeFile(filePath, buffer);
       evidencePaths.push(`/uploads/defects/${fileName}`);
     }
