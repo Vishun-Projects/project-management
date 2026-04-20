@@ -1432,7 +1432,7 @@ export async function uploadProfilePicture(formData: FormData) {
 
   const ext = file.name.split('.').pop();
   const filename = `${session.user.id}-${Date.now()}.${ext}`;
-  const uploadDir = join(process.cwd(), 'public', 'avatars');
+  const uploadDir = join(/*turbopackIgnore: true*/ process.cwd(), 'public', 'avatars');
   
   try {
     await mkdir(uploadDir, { recursive: true });
@@ -1750,7 +1750,7 @@ export async function createDefect(formData: FormData) {
 
   // Handle Local File Upload
   if (files.length > 0) {
-    const uploadDir = join(process.cwd(), 'public', 'uploads', 'defects');
+    const uploadDir = join(/*turbopackIgnore: true*/ process.cwd(), 'public', 'uploads', 'defects');
     await mkdir(uploadDir, { recursive: true });
 
     for (const file of files) {
