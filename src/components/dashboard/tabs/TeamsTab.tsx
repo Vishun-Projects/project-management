@@ -318,22 +318,49 @@ const TeamsTab = ({ chats, user, nextLink, onLoadMore }: Props) => {
             const isSelf = msg.senderName === "Compass Admin" || (selectedChat?.memberName && msg.senderName !== selectedChat.memberName);
             return (
               <div key={msg.id} className={cn("flex flex-col", isSelf ? "items-end" : "items-start")}>
-                <div className="flex items-end gap-2 max-w-[85%] sm:max-w-[70%]">
-                  <div className={cn(
-                    "px-3 py-2 sm:px-4 sm:py-3 rounded-2xl text-xs sm:text-[13px] leading-relaxed shadow-sm",
-                    isSelf 
-                       ? "bg-primary text-primary-foreground rounded-br-none" 
-                       : "bg-muted text-card-foreground rounded-bl-none border border-border/50"
-                  )}>
-                     {msg.content}
-                     {msg.attachments?.map((att) => (
-                        <div key={att.id} className="mt-2 rounded-lg overflow-hidden border border-border/20 cursor-pointer" onClick={() => att.contentUrl && downloadFile(att.contentUrl, att.name || "file")}>
-                           <div className="flex items-center gap-2 p-2 bg-background/20">
-                              <FolderOpen className="h-3.5 w-3.5 opacity-60" />
-                              <span className="text-[10px] truncate">{att.name}</span>
-                           </div>
-                        </div>
-                     ))}
+                <div className="flex items-end gap-3 max-w-[95%] lg:max-w-[90%]">
+                  {!isSelf && (
+                    <Avatar className="h-6 w-6 sm:h-8 sm:w-8 mb-1">
+                      <AvatarFallback className="bg-primary/10 text-primary text-[8px] sm:text-[10px] font-black">
+                        {getInitials(selectedChat.memberName)}
+                      </AvatarFallback>
+                    </Avatar>
+                  )}
+                  <div className="relative group/bubble">
+                    <div className={cn(
+                      "px-4 py-2.5 sm:px-6 sm:py-4 rounded-2xl text-[12px] sm:text-[14px] leading-relaxed shadow-sm break-all whitespace-pre-wrap transition-all",
+                      isSelf 
+                         ? "bg-zinc-900 dark:bg-primary/90 text-white dark:text-primary-foreground rounded-br-none border border-white/5" 
+                         : "bg-muted text-card-foreground rounded-bl-none border border-border/50",
+                      // Detect code/config snippets and use monospace
+                      (msg.content.includes("=") || msg.content.includes("{") || msg.content.length > 200) && "font-mono text-[11px] sm:text-[12px] opacity-90 tracking-tight"
+                    )}>
+                       {msg.content}
+                       {msg.attachments?.map((att) => (
+                          <div key={att.id} className="mt-2 rounded-lg overflow-hidden border border-border/20 cursor-pointer" onClick={() => att.contentUrl && downloadFile(att.contentUrl, att.name || "file")}>
+                             <div className="flex items-center gap-2 p-2 bg-background/20">
+                                <FolderOpen className="h-3.5 w-3.5 opacity-60" />
+                                <span className="text-[10px] truncate">{att.name}</span>
+                             </div>
+                          </div>
+                       ))}
+                    </div>
+                    {msg.content.length > 50 && (
+                      <Button 
+                        variant="ghost" 
+                        size="icon" 
+                        className={cn(
+                          "absolute top-2 h-7 w-7 opacity-0 group-hover/bubble:opacity-100 transition-opacity rounded-lg bg-background/20 backdrop-blur-md",
+                          isSelf ? "-left-10" : "-right-10"
+                        )}
+                        onClick={() => {
+                          navigator.clipboard.writeText(msg.content);
+                          toast.success("Content copied");
+                        }}
+                      >
+                        <CheckCheck className="h-3 w-3" />
+                      </Button>
+                    )}
                   </div>
                 </div>
                 <div className="mt-1 px-1 text-[9px] text-muted-foreground opacity-50">
@@ -345,18 +372,25 @@ const TeamsTab = ({ chats, user, nextLink, onLoadMore }: Props) => {
         </div>
       </ScrollArea>
 
-      <div className="p-3 sm:p-4 border-t border-border/50 bg-card">
-         <div className="flex flex-col gap-2">
-            <div className="flex items-end gap-2 bg-muted/30 border border-border/40 rounded-xl p-1.5 focus-within:bg-muted/50 transition-colors">
+      <div className="p-4 border-t border-border/50 bg-background/50 backdrop-blur-md">
+         <div className="flex flex-col gap-3">
+            <div className="flex items-center gap-3 bg-muted/20 border border-border/40 rounded-2xl p-1.5 focus-within:ring-1 focus-within:ring-primary/20 transition-all">
+                <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground shrink-0 hover:bg-transparent">
+                  <Paperclip className="h-4 w-4" />
+                </Button>
                 <Textarea 
-                  placeholder="Type a message..."
-                  className="flex-1 min-h-[40px] max-h-[100px] bg-transparent border-none focus-visible:ring-0 resize-none text-xs sm:text-sm"
+                  placeholder="Review-only mode enabled..."
+                  className="flex-1 min-h-[38px] max-h-[120px] bg-transparent border-none focus-visible:ring-0 resize-none py-2 text-[13px] leading-tight"
+                  readOnly
                 />
-                <Button size="icon" className="h-9 w-9 rounded-lg shrink-0" onClick={() => toast.success("Read-Only")}>
+                <Button size="icon" className="h-9 w-9 rounded-xl shrink-0 opacity-50 cursor-not-allowed" onClick={() => toast.info("Directory is in Read-Only mode")}>
                    <Send className="h-4 w-4" />
                 </Button>
             </div>
-            <p className="text-[8px] text-center text-muted-foreground uppercase tracking-widest opacity-40">View-Only Mode</p>
+            <div className="flex items-center justify-center gap-2">
+              <span className="h-1 w-1 rounded-full bg-emerald-500 animate-pulse" />
+              <p className="text-[9px] font-black uppercase tracking-[0.2em] text-muted-foreground/60">Live Intelligence Feed • View Only</p>
+            </div>
          </div>
       </div>
     </div>

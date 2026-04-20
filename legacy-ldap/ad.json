@@ -1,0 +1,62 @@
+{
+	"GLOBAL": {
+		"FLAGS": 1,
+		"GENDERS": 2,
+		"MARITAL_STATUS": 3,
+		"OFFICES": 4,
+		"WORK_TYPES": 5,
+		"LEVELS": 6,
+		"DEPARTMENTS": 7,
+		"TITLES": 8,
+		"EMAIL_DOMAIN": "@wpsgp.com",
+		"LOCAL_DOMAIN": "@wpsgp.com"
+	},
+	"GLOBAL_R": {
+		"1": "FLAGS",
+		"2": "GENDERS",
+		"3": "MARITAL_STATUS",
+		"4": "OFFICES",
+		"5": "WORK_TYPES",
+		"6": "LEVELS",
+		"7": "DEPARTMENTS",
+		"8": "TITLES"
+	},
+	"ACTIONS": {
+		"ADD_USER": 1,
+		"EDIT_USER": 2,
+		"DELETE_USER": 3,
+		"SEARCH": 4,
+		"GET_ALL": 5,
+		"ADD_DROPDOWN": 6,
+		"EDIT_FLAG": 7,
+		"RESET_PASSWORD": 8
+	},
+	"ACTIONS_R": {
+		"1": "Add User",
+		"2": "Edit User",
+		"3": "Delete User",
+		"4": "Search",
+		"5": "Get All",
+		"6": "Add Dropdown",
+		"7": "Edit Flag",
+		"8": "Reset Password"
+	},
+	"INFO": {
+		"SUCCESS": 1,
+		"WARNING": 2,
+		"ERROR": 3
+	},
+	"INFO_R": {
+		"1": "Success",
+		"2": "Warning",
+		"3": "Error"
+	},
+	"BUTTON_TYPES": {
+		"PRIMARY": 1,
+		"SECONDARY": 2
+	},
+	"BUTTON_TYPES_R": {
+		"1": "Primary",
+		"2": "Secondary"
+	}
+}

@@ -22,7 +22,7 @@ async function getAccessToken() {
   return accessToken;
 }
 
-async function graphFetch(endpoint: string) {
+async function graphFetch(endpoint: string, silent: boolean = false) {
   const token = await getAccessToken();
   const url = endpoint.startsWith("http")
     ? endpoint.replace("https://graph.microsoft.com/v1.0", "/microsoft-graph/v1.0")
@@ -38,7 +38,9 @@ async function graphFetch(endpoint: string) {
   if (!response.ok) {
     const errorData = await response.json().catch(() => ({}));
     const errMsg = errorData.error?.message || `Graph API error: ${response.statusText}`;
-    console.error(`[MS Graph] Error ${response.status} for ${endpoint}:`, errMsg);
+    if (!silent) {
+      console.error(`[MS Graph] Error ${response.status} for ${endpoint}:`, errMsg);
+    }
     throw new Error(errMsg);
   }
 
@@ -64,9 +66,9 @@ export const fetchHostedContent = async (chatId: string, messageId: string, cont
   return URL.createObjectURL(blob);
 };
 
-export const fetchChatMessages = async (email: string, chatId: string, nextLink?: string) => {
+export const fetchChatMessages = async (email: string, chatId: string, nextLink?: string, silent: boolean = false) => {
   const endpoint = nextLink || `/users/${email}/chats/${chatId}/messages?$top=20`;
-  const data = await graphFetch(endpoint);
+  const data = await graphFetch(endpoint, silent);
   
   const messages = data.value.map((m: any) => ({
     id: m.id,
@@ -272,7 +274,7 @@ export const fetchCoreProfile = async (email: string): Promise<GraphUser> => {
   dbSyncService.upsertAzureUser(user);
 
   try {
-    const managerData = await graphFetch(`/users/${user.id}/manager`);
+    const managerData = await graphFetch(`/users/${user.id}/manager`, true);
     user.manager = {
       displayName: managerData.displayName,
       mail: managerData.mail || managerData.userPrincipalName,
@@ -330,10 +332,12 @@ export const fetchUserChats = async (email: string, user: GraphUser) => {
   
   const chats = await Promise.all(
     chatListData.value.map(async (c: any) => {
-      const otherMembers = c.members?.filter((m: any) => m.userId !== user.id && m.displayName !== user.displayName) || [];
+      const otherMembers = c.members?.filter((m: any) => m.userId !== user.id && m.displayName !== user.displayName && m.email !== user.mail) || [];
       
       let memberName = "Group Chat";
-      if (c.chatType === "oneOnOne") {
+      if (c.members && c.members.length > 0 && otherMembers.length === 0) {
+        memberName = `${user.displayName} (You)`; // Self message/notes
+      } else if (c.chatType === "oneOnOne" && otherMembers.length > 0) {
         memberName = otherMembers[0]?.displayName || otherMembers[0]?.email || "Private Chat";
       } else if (c.topic) {
         memberName = c.topic;
@@ -341,13 +345,26 @@ export const fetchUserChats = async (email: string, user: GraphUser) => {
         memberName = otherMembers.map((m: any) => m.displayName || "Unknown").join(", ");
       }
 
+      // Automatically fetch the last message preview to make the UI "Proper"
+      let lastMessagePreview = "Click to load messages";
+      let messages: any[] = [];
+      try {
+        const msgResult = await fetchChatMessages(email, c.id, undefined, true);
+        messages = msgResult.messages.reverse();
+        if (messages.length > 0) {
+          lastMessagePreview = messages[messages.length - 1].content || "Sent an attachment";
+        }
+      } catch (e) {
+        console.warn(`Failed to fetch preview for chat ${c.id}`);
+      }
+
       return {
         id: c.id,
         topic: c.topic || null,
         chatType: c.chatType,
         memberName: memberName || "Teams Chat",
-        lastMessagePreview: "Click to load messages",
-        messages: [],
+        lastMessagePreview,
+        messages,
         nextLink: null,
       };
     })
@@ -422,7 +439,7 @@ export const fetchGraphChatsPage = async (url: string, user: GraphUser) => {
         }
 
         try {
-          const { messages, nextLink } = await fetchChatMessages(user.mail, c.id);
+          const { messages, nextLink } = await fetchChatMessages(user.mail, c.id, undefined, true);
 
           return {
             id: c.id,

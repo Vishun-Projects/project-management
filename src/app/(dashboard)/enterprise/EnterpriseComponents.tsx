@@ -4,24 +4,24 @@ import React, { useState, useEffect } from "react";
 import { UserData, GraphUser, Email, Chat } from "@/types/user";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
-import { RefreshCw, Download, Save, User, Mail, Calendar, Users, FolderOpen, Shield, AlertCircle } from "lucide-react";
+import { RefreshCw, Shield, AlertCircle, Database, Cloud, Plus, Key, Mail, Users, FolderOpen } from "lucide-react";
 import SearchBar from "@/components/dashboard/SearchBar";
 import UserOverviewCard from "@/components/dashboard/UserOverviewCard";
 import ProfileTab from "@/components/dashboard/tabs/ProfileTab";
-import { fetchCoreProfile, fetchUserEmails, fetchUserFiles, fetchUserTeams, fetchUserChats, fetchUserMemberships, fetchGraphUsers } from "@/services/microsoft-graph";
+import { fetchCoreProfile, fetchUserEmails, fetchUserFiles, fetchUserTeams, fetchUserChats, fetchUserMemberships } from "@/services/microsoft-graph";
 import { dbSyncService } from "@/services/db-sync";
 import { toast } from "sonner";
 import dynamic from "next/dynamic";
-import { 
-  DropdownMenu, 
-  DropdownMenuContent, 
-  DropdownMenuItem, 
-  DropdownMenuLabel, 
-  DropdownMenuSeparator, 
-  DropdownMenuTrigger 
-} from "@/components/ui/dropdown-menu";
-import { MoreVertical } from "lucide-react";
 import { cn } from "@/lib/utils";
+
+// LDAP Imports
+import { 
+  fetchAllLdapUsersAction, 
+  deleteLdapUserAction, 
+  toggleLdapFlagAction, 
+  resetLdapPasswordAction 
+} from "@/app/actions/ldap";
+import LdapUserDialog from "@/components/dashboard/LdapUserDialog";
 
 // Dynamic imports for heavy tab components
 const MailTab = dynamic(() => import("@/components/dashboard/tabs/MailTab"), {
@@ -64,25 +64,55 @@ export function EnterpriseHub() {
   // Per-module loading states for SWR
   const [loadingModules, setLoadingModules] = useState<Record<string, boolean>>({});
   
-  const [directoryUsers, setDirectoryUsers] = useState<GraphUser[]>([]);
+  // Directory Mode: 'cloud' (Microsoft Graph) or 'domain' (Local AD)
+  const [directoryMode, setDirectoryMode] = useState<'cloud' | 'domain'>('cloud');
+  
+  const [directoryUsers, setDirectoryUsers] = useState<any[]>([]);
   const [isUsersLoading, setIsUsersLoading] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+
+  const filteredUsers = directoryUsers.filter(user => {
+    if (!searchQuery) return true;
+    const q = searchQuery.toLowerCase();
+    return (
+      (user.displayName?.toLowerCase().includes(q)) ||
+      (user.mail?.toLowerCase().includes(q)) ||
+      (user.userPrincipalName?.toLowerCase().includes(q)) ||
+      (user.sAMAccountName?.toLowerCase().includes(q)) ||
+      (user.employeeID?.toLowerCase().includes(q))
+    );
+  });
+
+  // LDAP UI State
+  const [showLdapDialog, setShowLdapDialog] = useState(false);
+  const [selectedLdapUser, setSelectedLdapUser] = useState<any>(null);
 
   const refreshDirectory = async () => {
     setIsUsersLoading(true);
     try {
-      const users = await dbSyncService.fetchAllCachedUsers();
-      setDirectoryUsers(users);
+      if (directoryMode === 'cloud') {
+        const users = await dbSyncService.fetchAllCachedUsers();
+        setDirectoryUsers(users);
+      } else {
+        const result = await fetchAllLdapUsersAction();
+        if (result.success) {
+          setDirectoryUsers(result.data || []);
+        } else {
+          toast.error("Failed to fetch LDAP users: " + result.error);
+        }
+      }
     } catch (err) {
-      console.error("Failed to refresh users directory:", err);
+      console.error("Failed to refresh directory:", err);
     } finally {
       setIsUsersLoading(false);
     }
   };
 
-  React.useEffect(() => {
+  useEffect(() => {
     refreshDirectory();
-  }, []);
+  }, [directoryMode]);
 
+  // Sync Logic
   const loadModule = async (email: string, module: string, currentUserData: UserData) => {
     if (loadingModules[module]) return;
     
@@ -145,60 +175,6 @@ export function EnterpriseHub() {
     }
   };
 
-  const handleSearch = async (email: string) => {
-    if (!email) {
-      toast.error("Please enter an email address");
-      return;
-    }
-
-    setIsLoading(true);
-    setError(null);
-    try {
-      // Step 1: Eagerly load from Local DB Cache (Instant render)
-      const cachedData = await dbSyncService.fetchFullCachedUserData(email);
-      if (cachedData) {
-        setUserData(cachedData); 
-        setIsLoading(false); // Stop main spinner as we have UI now
-        toast.info("Showing cached data, fetching latest from Microsoft...");
-      }
-
-      // Step 2: Background Profile Sync (Fastest Graph Call)
-      const freshUser = await fetchCoreProfile(email);
-      
-      const baseUserData: UserData = cachedData ? {
-        ...cachedData,
-        user: freshUser
-      } : {
-        user: freshUser,
-        emails: [], totalEmails: 0, events: [], teams: [], chats: [], files: [], memberships: []
-      };
-      
-      setUserData(baseUserData);
-      refreshDirectory();
-
-      // Step 3: Trigger active tab reload using the confirmed User ID (not just search email)
-      const identifier = freshUser.id || freshUser.userPrincipalName || email;
-      loadModule(identifier, 'mail', baseUserData);
-      loadModule(identifier, 'files', baseUserData);
-      loadModule(identifier, 'teams', baseUserData);
-      loadModule(identifier, 'permissions', baseUserData);
-
-      if (!cachedData) {
-        toast.success("Profile loaded from Microsoft");
-      }
-    } catch (err: any) {
-      console.error("Search error:", err);
-      setError(err.message || "Failed to fetch user data.");
-      toast.error("User not found in Microsoft Directory");
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  const handleRefresh = () => {
-    if (userData) handleSearch(userData.user.mail);
-  };
-
   const handleManualSync = async () => {
     if (!userData) return;
     
@@ -214,7 +190,7 @@ export function EnterpriseHub() {
 
       toast.success("Member cached successfully!", { id: syncToast });
     } catch (error) {
-      toast.error("Local sync failed. Is the sync server running on port 3001?", { id: syncToast });
+      toast.error("Local sync failed.", { id: syncToast });
     } finally {
       setIsLoading(false);
     }
@@ -240,38 +216,171 @@ export function EnterpriseHub() {
     }
   };
 
+  // LDAP Handlers
+  const handleEditLdap = (user: any) => {
+    setSelectedLdapUser(user);
+    setShowLdapDialog(true);
+  };
+
+  const handleAddLdap = () => {
+    setSelectedLdapUser(null);
+    setShowLdapDialog(true);
+  };
+
+  const handleDeleteLdap = async (dn: string) => {
+    if (!confirm("Are you sure you want to delete this user from the Domain?")) return;
+    const result = await deleteLdapUserAction(dn);
+    if (result.success) {
+      toast.success(result.message);
+      refreshDirectory();
+    } else {
+      toast.error(result.message);
+    }
+  };
+
+  const handleResetPassword = async (dn: string) => {
+    const newPassword = prompt("Enter new password for this user:");
+    if (!newPassword) return;
+    const result = await resetLdapPasswordAction(dn, newPassword);
+    if (result.success) toast.success(result.message);
+    else toast.error(result.message);
+  };
+
+  const handleToggleStatus = async (dn: string, currentUAC: number, type: string, isOn: boolean) => {
+    const result = await toggleLdapFlagAction(dn, type, !isOn, currentUAC);
+    if (result.success) {
+      toast.success(result.message);
+      refreshDirectory();
+    } else {
+      toast.error(result.message);
+    }
+  };
+
+  const handleSearch = async (query: string) => {
+    if (!query) {
+      setSearchQuery("");
+      setUserData(null);
+      return;
+    }
+
+    setSearchQuery(query);
+    const isEmail = query.includes('@');
+
+    // If it's just a name, we've already filtered the table via filteredUsers.
+    // But if it's an email, we attempt a full profile load.
+    if (!isEmail) return;
+
+    setIsLoading(true);
+    setError(null);
+    try {
+      // Step 1: Eagerly load from Local DB Cache
+      const cachedData = await dbSyncService.fetchFullCachedUserData(query);
+      if (cachedData) {
+        setUserData(cachedData); 
+        setIsLoading(false);
+        toast.info("Showing cached data, fetching latest...");
+      }
+
+      // Step 2: Background Profile Sync (Silencing manager errors)
+      const freshUser = await fetchCoreProfile(query);
+      
+      const baseUserData: UserData = cachedData ? {
+        ...cachedData,
+        user: freshUser
+      } : {
+        user: freshUser,
+        emails: [], totalEmails: 0, events: [], teams: [], chats: [], files: [], memberships: []
+      };
+      
+      setUserData(baseUserData);
+      refreshDirectory();
+
+      // Step 3: Trigger module reloads
+      const identifier = freshUser.id || freshUser.userPrincipalName || query;
+      loadModule(identifier, 'mail', baseUserData);
+      loadModule(identifier, 'files', baseUserData);
+      loadModule(identifier, 'teams', baseUserData);
+      loadModule(identifier, 'permissions', baseUserData);
+
+      if (!cachedData) {
+        toast.success("Profile loaded from Microsoft");
+      }
+    } catch (err: any) {
+      console.error("Search error:", err);
+      // If direct email fetch fails, don't show full-page error, just toast
+      toast.error("Cloud member not found. Local data used if available.");
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
   return (
     <div className="bg-background flex flex-col font-sans">
-      <header className="border-b border-border bg-background sticky top-0 z-40">
-        <div className="max-w-6xl mx-auto w-full px-4 lg:px-8 py-6 flex items-center justify-between gap-4">
-          <div className="space-y-1">
-            <div className="text-[10px] font-medium uppercase tracking-[0.2em] text-muted-foreground">Enterprise Intelligence</div>
-            <h1 className="text-[20px] font-medium text-foreground tracking-tight">
+      <header className="border-b border-border/60 bg-background/80 backdrop-blur-xl sticky top-0 z-40">
+        <div className="max-w-6xl mx-auto w-full px-4 lg:px-8 py-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+          <div className="space-y-0.5">
+            <div className="text-[9px] font-black uppercase tracking-[0.25em] text-muted-foreground/60 leading-none mb-1">Enterprise Intelligence</div>
+            <h1 className="text-[18px] sm:text-[20px] font-black text-foreground tracking-tight leading-tight">
               {userData ? (
-                <span>{userData.user.displayName}'s Profile</span>
+                <span className="flex items-center gap-2">
+                  <span className="text-primary/80">Member:</span> {userData.user.displayName}
+                </span>
               ) : (
-                "Directory Console"
+                directoryMode === 'cloud' ? "Cloud Directory Console" : "Domain Directory Console"
               )}
             </h1>
-            <p className="text-[13px] text-muted-foreground">
-              Management Hub • {activeTab}
+            <p className="text-[11px] font-bold text-muted-foreground/80 flex items-center gap-2">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+              {directoryMode === 'cloud' ? "Microsoft Entra ID" : "Local Windows Domain"}
+              <span className="opacity-30">|</span>
+              <span className="text-foreground/60 uppercase">{activeTab}</span>
             </p>
           </div>
           
           <div className="flex items-center gap-3">
+            <div className="flex bg-muted/30 p-1 rounded-full border border-border mr-2">
+              <Button 
+                variant={directoryMode === 'cloud' ? "default" : "ghost"} 
+                size="sm" 
+                onClick={() => { setDirectoryMode('cloud'); setUserData(null); }}
+                className={cn("h-7 px-3 text-[11px] font-bold rounded-full transition-all", directoryMode === 'cloud' ? "shadow-sm bg-foreground text-background" : "text-muted-foreground hover:text-foreground")}
+              >
+                <Cloud className="h-3 w-3 mr-1.5" /> CLOUD
+              </Button>
+              <Button 
+                variant={directoryMode === 'domain' ? "default" : "ghost"} 
+                size="sm" 
+                onClick={() => { setDirectoryMode('domain'); setUserData(null); }}
+                className={cn("h-7 px-3 text-[11px] font-bold rounded-full transition-all", directoryMode === 'domain' ? "shadow-sm bg-foreground text-background" : "text-muted-foreground hover:text-foreground")}
+              >
+                <Database className="h-3 w-3 mr-1.5" /> DOMAIN
+              </Button>
+            </div>
+
+            {directoryMode === 'domain' && !userData && (
+              <Button onClick={handleAddLdap} size="sm" className="h-9 px-4 text-[13px] font-medium rounded-full bg-foreground text-background hover:bg-foreground/90">
+                <Plus className="h-3.5 w-3.5 mr-2" /> Add User
+              </Button>
+            )}
+
             {userData && (
               <>
                 <Button variant="outline" size="sm" onClick={handleManualSync} disabled={isLoading} className="h-9 px-4 text-[13px] font-medium rounded-full border-zinc-200 dark:border-zinc-800">
                   <Shield className="h-3 w-3 mr-2" /> Cache Hub
                 </Button>
-                <Button variant="outline" size="sm" onClick={handleRefresh} disabled={isLoading} className="h-9 px-4 text-[13px] font-medium rounded-full border-zinc-200 dark:border-zinc-800">
-                  <RefreshCw className={`h-3 w-3 mr-2 ${isLoading ? "animate-spin" : ""}`} /> Refresh
+                <Button variant="outline" size="sm" onClick={() => setUserData(null)} className="h-9 px-4 text-[13px] font-medium rounded-full border-zinc-200 dark:border-zinc-800">
+                  Back to Directory
                 </Button>
-                <div className="hidden sm:block">
-                  <AuditLogDialog />
-                </div>
               </>
             )}
+            
+            <Button variant="outline" size="sm" onClick={refreshDirectory} disabled={isUsersLoading} className="h-9 px-4 text-[13px] font-medium rounded-full border-zinc-200 dark:border-zinc-800">
+              <RefreshCw className={cn("h-3 w-3 mr-2", isUsersLoading && "animate-spin")} /> Refresh
+            </Button>
+
+            <div className="hidden sm:block">
+              <AuditLogDialog />
+            </div>
           </div>
         </div>
       </header>
@@ -377,20 +486,34 @@ export function EnterpriseHub() {
         ) : (
           <div className="space-y-10 animate-in fade-in duration-500">
             <div className="space-y-4">
-              <div className="text-[10px] font-medium uppercase tracking-[0.15em] text-muted-foreground">Directory</div>
+              <div className="text-[10px] font-medium uppercase tracking-[0.15em] text-muted-foreground">
+                {directoryMode === 'cloud' ? "Azure Entra Directory" : "Local Domain Users"}
+              </div>
               <SearchBar onSearch={handleSearch} isLoading={isLoading} />
             </div>
 
             <div className="rounded-xl border border-border overflow-hidden bg-background">
               <UsersTable 
-                users={directoryUsers} 
+                users={filteredUsers} 
                 onViewDetails={handleSearch} 
                 isLoading={isUsersLoading} 
+                isLdap={directoryMode === 'domain'}
+                onEditLdap={handleEditLdap}
+                onDeleteLdap={handleDeleteLdap}
+                onResetPassword={handleResetPassword}
+                onToggleStatus={handleToggleStatus}
               />
             </div>
           </div>
         )}
       </main>
+
+      <LdapUserDialog 
+        open={showLdapDialog} 
+        onOpenChange={setShowLdapDialog} 
+        user={selectedLdapUser}
+        onSuccess={refreshDirectory}
+      />
     </div>
   );
 }

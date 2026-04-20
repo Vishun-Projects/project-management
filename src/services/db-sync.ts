@@ -1,6 +1,30 @@
 import { GraphUser } from "@/types/user";
 
-const API_BASE_URL = "http://localhost:3001/api";
+const API_BASE_URL = typeof window !== 'undefined' 
+  ? (process.env.NEXT_PUBLIC_SYNC_SERVER_URL || "http://localhost:3001/api")
+  : "http://localhost:3001/api";
+
+let isServerOffline = false;
+let lastCheckTime = 0;
+
+const checkServerHealth = async () => {
+  const now = Date.now();
+  if (isServerOffline && now - lastCheckTime < 60000) return false; // Don't check more than once a minute if offline
+  
+  try {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 1000);
+    const response = await fetch(`${API_BASE_URL}/users`, { method: 'HEAD', signal: controller.signal });
+    clearTimeout(timeoutId);
+    isServerOffline = !response.ok && response.status !== 404;
+    lastCheckTime = now;
+    return !isServerOffline;
+  } catch (e) {
+    isServerOffline = true;
+    lastCheckTime = now;
+    return false;
+  }
+};
 
 /**
  * Service to sync Azure Graph API data down into Local MySQL Server
@@ -11,13 +35,15 @@ export const dbSyncService = {
    * Fetches all cached users from the wp_data_users table
    */
   async fetchAllCachedUsers(): Promise<GraphUser[]> {
+    if (!await checkServerHealth()) return [];
+    
     try {
       const response = await fetch(`${API_BASE_URL}/users`);
       if (!response.ok) return [];
       return await response.json();
     } catch (e) {
       if (e instanceof TypeError && e.message.includes("fetch")) {
-        console.warn("Local sync server is offline (3001). Using live Microsoft Graph data only.");
+        // Silently handled by health check
       } else {
         console.error("Failed to fetch all cached users:", e);
       }
@@ -29,6 +55,7 @@ export const dbSyncService = {
    * Fetches the cached user rapidly from Supabase `wp_data.users` table
    */
   async getCachedUser(email: string): Promise<GraphUser | null> {
+    if (!await checkServerHealth()) return null;
     try {
       const response = await fetch(`${API_BASE_URL}/users/${encodeURIComponent(email)}`);
       
@@ -102,6 +129,7 @@ export const dbSyncService = {
    * Fetches specific module data from the cache table
    */
   async fetchModuleCache(userId: string, moduleType: string): Promise<any[]> {
+    if (!await checkServerHealth()) return [];
     try {
       const response = await fetch(`${API_BASE_URL}/cache/${userId}/${moduleType}`);
       if (!response.ok) return [];
@@ -116,6 +144,7 @@ export const dbSyncService = {
    * Syncs a list of items to the module cache table
    */
   async syncModuleItems(userId: string, moduleType: string, items: any[]): Promise<void> {
+    if (!await checkServerHealth()) return;
     try {
       if (!items || items.length === 0) return;
       
@@ -137,6 +166,7 @@ export const dbSyncService = {
    * Pushes the latest Graph API data into the database asynchronously.
    */
   async upsertAzureUser(user: GraphUser): Promise<void> {
+    if (!await checkServerHealth()) return;
     try {
       const response = await fetch(`${API_BASE_URL}/users/sync`, {
         method: "POST",

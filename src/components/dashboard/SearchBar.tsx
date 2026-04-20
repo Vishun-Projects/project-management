@@ -21,8 +21,8 @@ const SearchBar = ({ onSearch, isLoading }: SearchBarProps) => {
       <div className="relative w-full sm:flex-1">
         <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground/50" />
         <Input
-          type="email"
-          placeholder="Search member email..."
+          type="text"
+          placeholder="Search by name or email..."
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           className="pl-11 h-10 bg-[#f7f7f5] dark:bg-muted/30 border-none text-[13px] font-medium placeholder:text-muted-foreground/40 rounded-full"
