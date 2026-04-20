@@ -31,6 +31,7 @@ model Project {
   testRuns      TestRun[]
   sprints       Sprint[]
   releases      Release[]
+  defects       Defect[]
 
   @@map("projects")
 }
@@ -55,6 +56,7 @@ model Task {
   reproSteps         String?   @map("repro_steps") @db.Text
   acceptanceCriteria String?   @map("acceptance_criteria") @db.Text
   isRegression       Boolean   @default(false) @map("is_regression")
+  dueDate            DateTime? @map("due_date") @db.Timestamptz(6)
   createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   project            Project?  @relation(fields: [projectId], references: [id], onDelete: Cascade)
   epic               Epic?     @relation(fields: [epicId], references: [id], onDelete: SetNull)
@@ -64,6 +66,8 @@ model Task {
   sprint             Sprint?   @relation(fields: [sprintId], references: [id], onDelete: SetNull)
   defects            Defect[]
 
+  @@index([projectId, status, createdAt])
+  @@index([projectId, assignee])
   @@map("tasks")
 }
 
@@ -224,20 +228,26 @@ model TestRunResult {
 }
 
 model Defect {
-  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  shortId      String   @unique @map("short_id") @db.VarChar(50)
-  resultId     String?  @map("result_id") @db.Uuid
-  title        String   @db.VarChar(255)
-  description  String?  @db.Text
-  severity     String   @db.VarChar(50)
-  status       String   @default("New") @db.VarChar(50)
-  taskId       String?  @map("task_id") @db.Uuid
-  isRegression Boolean  @default(false) @map("is_regression")
-  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  shortId       String   @unique @map("short_id") @db.VarChar(50)
+  resultId      String?  @map("result_id") @db.Uuid
+  title         String   @db.VarChar(255)
+  description   String?  @db.Text
+  severity      String   @db.VarChar(50)
+  environment   String?  @db.VarChar(50)
+  status        String   @default("New") @db.VarChar(50)
+  taskId        String?  @map("task_id") @db.Uuid
+  projectId     String?  @map("project_id") @db.Uuid
+  isRegression  Boolean  @default(false) @map("is_regression")
+  evidencePaths String[] @default([]) @map("evidence_paths")
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  result TestRunResult? @relation(fields: [resultId], references: [id], onDelete: SetNull)
-  task   Task?          @relation(fields: [taskId], references: [id], onDelete: SetNull)
+  project Project?       @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  result  TestRunResult? @relation(fields: [resultId], references: [id], onDelete: SetNull)
+  task    Task?          @relation(fields: [taskId], references: [id], onDelete: SetNull)
 
+  @@index([projectId, severity])
   @@map("defects")
 }
 
@@ -323,6 +333,7 @@ model ProjectAssignment {
   user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([projectId, userId])
+  @@index([userId])
   @@map("project_assignments")
 }
 
@@ -339,6 +350,7 @@ model Sprint {
   project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
   tasks     Task[]
 
+  @@index([projectId, status])
   @@map("sprints")
 }
 
@@ -353,5 +365,6 @@ model Release {
   createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   project     Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
 
+  @@index([projectId, status])
   @@map("releases")
 }

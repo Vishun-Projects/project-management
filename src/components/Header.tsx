@@ -6,7 +6,10 @@ import React, { useEffect, useState } from "react";
 import { useTheme } from "next-themes";
 import { SearchPalette } from "./SearchPalette";
 import { useIsFetching, useIsMutating } from "@tanstack/react-query";
-import { Cloud, CloudOff, RefreshCw } from "lucide-react";
+import { Cloud, CloudOff, RefreshCw, Menu } from "lucide-react";
+import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
+import { Sidebar } from "./Sidebar";
+import { cn } from "@/lib/utils";
 
 export function Header({ user }: { user?: any }) {
   const pathname = usePathname();
@@ -38,20 +41,36 @@ export function Header({ user }: { user?: any }) {
   const breadcrumbs = paths.length === 0 ? ['Overview'] : paths.map(p => p.charAt(0).toUpperCase() + p.slice(1));
 
   return (
-    <header className="sticky top-0 z-40 w-full bg-white/80 dark:bg-zinc-950/80 backdrop-blur-md border-b border-zinc-200 dark:border-zinc-800 flex justify-between items-center px-6 h-16 transition-all">
+    <header className="sticky top-0 z-40 w-full bg-white/80 dark:bg-zinc-950/80 backdrop-blur-md border-b border-zinc-200 dark:border-zinc-800 flex justify-between items-center px-4 sm:px-6 h-16 transition-all">
        <SearchPalette open={searchOpen} setOpen={setSearchOpen} />
-       {/* Dynamic Breadcrumbs */}
-       <div className="flex items-center text-sm font-medium text-zinc-500">
-          <span className="text-zinc-900 dark:text-white mr-2">Precision</span>
-          <ChevronRight className="w-4 h-4 mx-1" />
-          {breadcrumbs.map((crumb, index) => (
-             <React.Fragment key={index}>
-               <span className={index === breadcrumbs.length - 1 ? "text-zinc-900 dark:text-white" : ""}>
-                 {crumb}
-               </span>
-               {index < breadcrumbs.length - 1 && <ChevronRight className="w-4 h-4 mx-1" />}
-             </React.Fragment>
-          ))}
+       
+       {/* Mobile Menu & Breadcrumbs */}
+       <div className="flex items-center gap-2 sm:gap-4 overflow-hidden">
+          <Sheet>
+            <SheetTrigger asChild>
+              <button className="p-2 -ml-2 text-zinc-500 hover:text-zinc-900 dark:hover:text-white hover:bg-zinc-100 dark:hover:bg-zinc-800 rounded-md transition-colors lg:hidden shrink-0">
+                <Menu className="w-5 h-5" />
+              </button>
+            </SheetTrigger>
+            <SheetContent side="left" className="p-0 w-64 border-none">
+               <Sidebar user={user} className="relative w-full" />
+            </SheetContent>
+          </Sheet>
+
+          <div className="flex items-center text-xs sm:text-sm font-medium text-zinc-500 truncate">
+             <span className="text-zinc-900 dark:text-white mr-1 sm:mr-2 shrink-0">Precision</span>
+             <ChevronRight className="w-3 h-3 sm:w-4 sm:h-4 mx-1 shrink-0" />
+             <div className="flex items-center truncate">
+               {breadcrumbs.map((crumb, index) => (
+                  <React.Fragment key={index}>
+                    <span className={cn("truncate", index === breadcrumbs.length - 1 ? "text-zinc-900 dark:text-white" : "")}>
+                      {crumb}
+                    </span>
+                    {index < breadcrumbs.length - 1 && <ChevronRight className="w-3 h-3 sm:w-4 sm:h-4 mx-1 shrink-0" />}
+                  </React.Fragment>
+               ))}
+             </div>
+          </div>
        </div>
 
        {/* Toolbar */}
@@ -70,21 +89,18 @@ export function Header({ user }: { user?: any }) {
           </div>
           
           {mounted && (
-            <div className="flex items-center gap-2 px-3 py-1.5 bg-zinc-100 dark:bg-zinc-900 rounded-md border border-transparent">
+            <div className="flex items-center gap-2 px-2.5 py-1.5 bg-zinc-100 dark:bg-zinc-900 rounded-md border border-transparent shadow-sm">
               {!isOnline ? (
-                <div className="flex items-center gap-2 text-rose-500">
-                  <CloudOff className="w-3.5 h-3.5" />
-                  <span className="text-[10px] font-black uppercase tracking-widest hidden lg:inline">Offline</span>
+                <div className="flex items-center text-rose-500" title="Offline">
+                  <CloudOff className="w-4 h-4" />
                 </div>
               ) : (isFetching > 0 || isMutating > 0) ? (
-                <div className="flex items-center gap-2 text-primary">
-                  <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                  <span className="text-[10px] font-black uppercase tracking-widest hidden lg:inline">Syncing</span>
+                <div className="flex items-center text-primary" title="Syncing data...">
+                  <RefreshCw className="w-4 h-4 animate-spin" />
                 </div>
               ) : (
-                <div className="flex items-center gap-2 text-emerald-500">
-                  <Cloud className="w-3.5 h-3.5" />
-                  <span className="text-[10px] font-black uppercase tracking-widest hidden lg:inline">Synced</span>
+                <div className="flex items-center text-emerald-500" title="All data synced">
+                  <Cloud className="w-4 h-4" />
                 </div>
               )}
             </div>

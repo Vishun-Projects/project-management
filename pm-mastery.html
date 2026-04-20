@@ -1,0 +1,1464 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>PM Mastery — Dev to Lead</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:ital,wght@0,300;0,400;0,500;0,600;1,300;1,400&family=DM+Mono:wght@400;500&display=swap');
+
+:root {
+  --bg: #0a0a0f;
+  --bg2: #111118;
+  --bg3: #1a1a24;
+  --surface: #16161f;
+  --border: #2a2a38;
+  --border2: #383850;
+  --text: #e8e6f0;
+  --text2: #9896b0;
+  --text3: #5a5870;
+  --accent: #7c6af7;
+  --accent2: #f7a26a;
+  --accent3: #6af7b8;
+  --accent4: #f76a8a;
+  --accent5: #6ab8f7;
+  --yellow: #f7e16a;
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+html { scroll-behavior: smooth; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'DM Sans', sans-serif;
+  font-size: 15px;
+  line-height: 1.75;
+  overflow-x: hidden;
+}
+
+/* ── NOISE OVERLAY ── */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0.4;
+}
+
+/* ── HERO ── */
+.hero {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding: 60px;
+  position: relative;
+  overflow: hidden;
+  background: radial-gradient(ellipse 80% 60% at 60% 40%, rgba(124,106,247,0.12) 0%, transparent 70%),
+              radial-gradient(ellipse 50% 40% at 20% 80%, rgba(247,162,106,0.08) 0%, transparent 60%),
+              var(--bg);
+}
+
+.hero-grid {
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(124,106,247,0.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(124,106,247,0.04) 1px, transparent 1px);
+  background-size: 60px 60px;
+}
+
+.hero-tag {
+  font-family: 'DM Mono', monospace;
+  font-size: 11px;
+  letter-spacing: 3px;
+  text-transform: uppercase;
+  color: var(--accent);
+  margin-bottom: 20px;
+  position: relative;
+}
+
+.hero h1 {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: clamp(64px, 10vw, 130px);
+  line-height: 0.9;
+  letter-spacing: 2px;
+  position: relative;
+}
+
+.hero h1 .line1 { color: var(--text); display: block; }
+.hero h1 .line2 { color: var(--accent); display: block; }
+.hero h1 .line3 { color: var(--text3); display: block; font-size: 0.5em; letter-spacing: 6px; margin-top: 10px; }
+
+.hero-sub {
+  margin-top: 28px;
+  font-size: 16px;
+  color: var(--text2);
+  max-width: 560px;
+  font-weight: 300;
+  line-height: 1.7;
+  position: relative;
+}
+
+.hero-sub strong { color: var(--accent2); font-weight: 500; }
+
+.hero-scroll {
+  position: absolute;
+  bottom: 40px;
+  right: 60px;
+  font-family: 'DM Mono', monospace;
+  font-size: 10px;
+  letter-spacing: 2px;
+  color: var(--text3);
+  writing-mode: vertical-rl;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.hero-scroll::before {
+  content: '';
+  width: 1px;
+  height: 60px;
+  background: linear-gradient(to bottom, transparent, var(--text3));
+}
+
+/* ── NAV ── */
+nav {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  background: rgba(10,10,15,0.85);
+  backdrop-filter: blur(20px);
+  border-bottom: 1px solid var(--border);
+  padding: 14px 60px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.nav-brand {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 18px;
+  letter-spacing: 2px;
+  color: var(--accent);
+  margin-right: 20px;
+}
+
+nav a {
+  font-family: 'DM Mono', monospace;
+  font-size: 10px;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  color: var(--text3);
+  text-decoration: none;
+  padding: 5px 12px;
+  border-radius: 4px;
+  border: 1px solid transparent;
+  transition: all 0.2s;
+}
+nav a:hover { color: var(--accent); border-color: var(--accent); background: rgba(124,106,247,0.08); }
+
+/* ── LAYOUT ── */
+.wrap { max-width: 1000px; margin: 0 auto; padding: 0 60px; }
+
+/* ── CHAPTER HEADER ── */
+.chapter {
+  padding: 80px 0 0;
+}
+
+.ch-number {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 120px;
+  line-height: 1;
+  color: var(--border2);
+  letter-spacing: 4px;
+  margin-bottom: -20px;
+  display: block;
+}
+
+.ch-label {
+  font-family: 'DM Mono', monospace;
+  font-size: 10px;
+  letter-spacing: 4px;
+  text-transform: uppercase;
+  color: var(--accent);
+  margin-bottom: 10px;
+  display: block;
+}
+
+.chapter h2 {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: clamp(32px, 5vw, 52px);
+  letter-spacing: 1px;
+  color: var(--text);
+  line-height: 1.05;
+  margin-bottom: 20px;
+}
+
+.chapter-intro {
+  color: var(--text2);
+  font-size: 15px;
+  max-width: 680px;
+  margin-bottom: 36px;
+  font-weight: 300;
+  line-height: 1.8;
+}
+.chapter-intro strong { color: var(--accent2); font-weight: 500; }
+
+.divider {
+  border: none;
+  border-top: 1px solid var(--border);
+  margin: 64px 0 0;
+}
+
+/* ── CALLOUT ── */
+.callout {
+  border-left: 3px solid var(--accent);
+  background: rgba(124,106,247,0.06);
+  padding: 16px 20px;
+  border-radius: 0 8px 8px 0;
+  margin: 24px 0;
+  font-size: 14px;
+  color: var(--text2);
+}
+.callout.warn { border-color: var(--accent2); background: rgba(247,162,106,0.06); }
+.callout.good { border-color: var(--accent3); background: rgba(106,247,184,0.05); color: var(--text2); }
+.callout.danger { border-color: var(--accent4); background: rgba(247,106,138,0.06); }
+.callout strong {
+  font-family: 'DM Mono', monospace;
+  font-size: 10px;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  display: block;
+  margin-bottom: 8px;
+  color: var(--accent);
+}
+.callout.warn strong { color: var(--accent2); }
+.callout.good strong { color: var(--accent3); }
+.callout.danger strong { color: var(--accent4); }
+
+/* ── CARD GRID ── */
+.card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 14px;
+  margin: 28px 0;
+}
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 22px;
+  position: relative;
+  overflow: hidden;
+  transition: border-color 0.2s;
+}
+.card:hover { border-color: var(--border2); }
+
+.card-accent-bar {
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 3px;
+}
+
+.card h3 {
+  font-family: 'DM Mono', monospace;
+  font-size: 11px;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  margin-bottom: 10px;
+  margin-top: 6px;
+}
+.card p { font-size: 13.5px; color: var(--text2); line-height: 1.65; }
+.card .example {
+  margin-top: 12px;
+  font-family: 'DM Mono', monospace;
+  font-size: 11.5px;
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  padding: 10px 12px;
+  border-radius: 6px;
+  color: var(--accent3);
+  line-height: 1.6;
+}
+
+/* ── SCRIPT BLOCKS ── */
+.script {
+  background: var(--bg3);
+  border: 1px solid var(--border2);
+  border-radius: 10px;
+  margin: 20px 0;
+  overflow: hidden;
+}
+.script-header {
+  background: var(--border);
+  padding: 10px 18px;
+  font-family: 'DM Mono', monospace;
+  font-size: 10px;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: var(--text3);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.script-header::before {
+  content: '';
+  width: 8px; height: 8px;
+  border-radius: 50%;
+  background: var(--accent2);
+}
+.script-body {
+  padding: 18px 20px;
+  font-size: 14px;
+  color: var(--text);
+  line-height: 1.85;
+}
+.script-body .label {
+  font-family: 'DM Mono', monospace;
+  font-size: 10px;
+  color: var(--accent2);
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  display: block;
+  margin: 14px 0 4px;
+}
+.script-body .label:first-child { margin-top: 0; }
+.script-body .line {
+  color: var(--text2);
+  padding-left: 16px;
+  border-left: 2px solid var(--border2);
+  margin: 4px 0;
+  font-style: italic;
+}
+.script-body .do { color: var(--accent3); }
+.script-body .dont { color: var(--accent4); }
+
+/* ── TABLE ── */
+.table-wrap { overflow-x: auto; margin: 24px 0; }
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13.5px;
+}
+th {
+  font-family: 'DM Mono', monospace;
+  font-size: 10px;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  background: var(--bg3);
+  color: var(--text3);
+  padding: 12px 16px;
+  text-align: left;
+  border-bottom: 1px solid var(--border2);
+}
+td {
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border);
+  color: var(--text2);
+  vertical-align: top;
+}
+tr:last-child td { border-bottom: none; }
+tr:hover td { background: rgba(255,255,255,0.015); }
+
+/* ── TAGS ── */
+.tag {
+  display: inline-block;
+  font-family: 'DM Mono', monospace;
+  font-size: 10px;
+  letter-spacing: 1px;
+  padding: 3px 9px;
+  border-radius: 4px;
+  text-transform: uppercase;
+}
+.tag.purple { background: rgba(124,106,247,0.15); color: var(--accent); border: 1px solid rgba(124,106,247,0.3); }
+.tag.orange { background: rgba(247,162,106,0.15); color: var(--accent2); border: 1px solid rgba(247,162,106,0.3); }
+.tag.green { background: rgba(106,247,184,0.1); color: var(--accent3); border: 1px solid rgba(106,247,184,0.25); }
+.tag.red { background: rgba(247,106,138,0.12); color: var(--accent4); border: 1px solid rgba(247,106,138,0.3); }
+.tag.blue { background: rgba(106,184,247,0.12); color: var(--accent5); border: 1px solid rgba(106,184,247,0.3); }
+
+/* ── NUMBERED LIST ── */
+.num-list { list-style: none; counter-reset: nl; margin: 20px 0; }
+.num-list li {
+  counter-increment: nl;
+  display: flex;
+  gap: 16px;
+  padding: 13px 0;
+  border-bottom: 1px solid var(--border);
+  align-items: flex-start;
+}
+.num-list li:last-child { border-bottom: none; }
+.num-list li::before {
+  content: counter(nl, decimal-leading-zero);
+  font-family: 'DM Mono', monospace;
+  font-size: 11px;
+  color: var(--accent);
+  background: rgba(124,106,247,0.1);
+  border: 1px solid rgba(124,106,247,0.2);
+  padding: 3px 8px;
+  border-radius: 4px;
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+.num-list li .nl-title {
+  font-weight: 600;
+  font-size: 14px;
+  color: var(--text);
+  display: block;
+  margin-bottom: 3px;
+}
+.num-list li p { font-size: 13.5px; color: var(--text2); }
+
+/* ── MATRIX ── */
+.matrix {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin: 24px 0;
+}
+.matrix-cell {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 18px;
+}
+.matrix-cell .m-label {
+  font-family: 'DM Mono', monospace;
+  font-size: 10px;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  margin-bottom: 8px;
+  display: block;
+}
+.matrix-cell h4 { font-size: 14px; font-weight: 600; margin-bottom: 6px; }
+.matrix-cell p { font-size: 13px; color: var(--text2); line-height: 1.6; }
+.m-high { border-color: rgba(247,106,138,0.3); }
+.m-high .m-label { color: var(--accent4); }
+.m-med { border-color: rgba(247,162,106,0.3); }
+.m-med .m-label { color: var(--accent2); }
+.m-low { border-color: rgba(106,247,184,0.25); }
+.m-low .m-label { color: var(--accent3); }
+
+/* ── PEOPLE TYPES ── */
+.people-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 12px;
+  margin: 24px 0;
+}
+.person-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 20px;
+  position: relative;
+  overflow: hidden;
+}
+.person-card .p-emoji { font-size: 28px; margin-bottom: 10px; display: block; }
+.person-card h4 {
+  font-family: 'DM Mono', monospace;
+  font-size: 11px;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  color: var(--accent2);
+  margin-bottom: 8px;
+}
+.person-card p { font-size: 13px; color: var(--text2); line-height: 1.6; }
+.person-card .how {
+  margin-top: 10px;
+  font-size: 12px;
+  font-style: italic;
+  color: var(--accent3);
+  border-top: 1px solid var(--border);
+  padding-top: 10px;
+}
+
+/* ── ESTIMATION BLOCK ── */
+.est-block {
+  background: var(--bg3);
+  border: 1px solid var(--border2);
+  border-radius: 10px;
+  padding: 24px;
+  margin: 20px 0;
+  font-family: 'DM Mono', monospace;
+  font-size: 13px;
+}
+.est-block .formula {
+  font-size: 16px;
+  color: var(--accent3);
+  margin: 14px 0;
+  padding: 12px 16px;
+  background: var(--bg);
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  letter-spacing: 1px;
+}
+.est-block p { color: var(--text2); font-family: 'DM Sans', sans-serif; font-size: 13.5px; margin-top: 10px; }
+
+/* ── CONFLICT FLOW ── */
+.conflict-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  margin: 24px 0;
+  position: relative;
+}
+.conflict-steps::before {
+  content: '';
+  position: absolute;
+  left: 20px;
+  top: 24px;
+  bottom: 24px;
+  width: 2px;
+  background: linear-gradient(to bottom, var(--accent), var(--accent3));
+}
+.cs-item {
+  display: flex;
+  gap: 20px;
+  padding: 14px 0;
+  align-items: flex-start;
+}
+.cs-dot {
+  width: 42px; height: 42px;
+  border-radius: 50%;
+  background: var(--bg3);
+  border: 2px solid var(--accent);
+  display: flex; align-items: center; justify-content: center;
+  font-family: 'DM Mono', monospace;
+  font-size: 12px;
+  color: var(--accent);
+  flex-shrink: 0;
+  z-index: 1;
+}
+.cs-content h4 { font-size: 14px; font-weight: 600; color: var(--text); margin-bottom: 4px; }
+.cs-content p { font-size: 13px; color: var(--text2); }
+
+/* ── MEETING TYPES ── */
+.meeting-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 14px;
+  margin: 24px 0;
+}
+.meeting-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 20px;
+}
+.meeting-card .m-freq {
+  font-family: 'DM Mono', monospace;
+  font-size: 10px;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  padding: 3px 10px;
+  border-radius: 20px;
+  display: inline-block;
+  margin-bottom: 12px;
+}
+.meeting-card h4 { font-size: 14px; font-weight: 600; margin-bottom: 8px; }
+.meeting-card ul { list-style: none; }
+.meeting-card ul li {
+  font-size: 13px;
+  color: var(--text2);
+  padding: 4px 0;
+  border-bottom: 1px dashed var(--border);
+  display: flex;
+  gap: 8px;
+}
+.meeting-card ul li::before { content: '→'; color: var(--text3); }
+.meeting-card ul li:last-child { border-bottom: none; }
+
+/* ── HIRING SECTION ── */
+.hire-steps {
+  counter-reset: hs;
+  margin: 24px 0;
+}
+.hire-item {
+  counter-increment: hs;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 20px;
+  padding: 20px 0;
+  border-bottom: 1px solid var(--border);
+  align-items: start;
+}
+.hire-item:last-child { border-bottom: none; }
+.hire-num {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 42px;
+  line-height: 1;
+  color: var(--border2);
+  width: 48px;
+  text-align: center;
+}
+.hire-content h4 { font-size: 15px; font-weight: 600; color: var(--text); margin-bottom: 6px; }
+.hire-content p { font-size: 13.5px; color: var(--text2); }
+.hire-content .tip {
+  margin-top: 10px;
+  font-family: 'DM Mono', monospace;
+  font-size: 12px;
+  color: var(--accent3);
+  background: rgba(106,247,184,0.06);
+  border: 1px solid rgba(106,247,184,0.15);
+  padding: 8px 12px;
+  border-radius: 6px;
+}
+
+/* ── COMMUNICATION LEVELS ── */
+.comm-levels {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 24px 0;
+}
+.comm-level {
+  display: grid;
+  grid-template-columns: 160px 1fr auto;
+  gap: 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 16px 20px;
+  align-items: center;
+}
+.cl-who {
+  font-family: 'DM Mono', monospace;
+  font-size: 11px;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+.cl-how { font-size: 13.5px; color: var(--text2); }
+.cl-freq {
+  font-family: 'DM Mono', monospace;
+  font-size: 10px;
+  white-space: nowrap;
+}
+
+/* ── TEMPLATE BOX ── */
+.tmpl {
+  background: var(--bg3);
+  border: 1px solid var(--border2);
+  border-radius: 10px;
+  overflow: hidden;
+  margin: 20px 0;
+}
+.tmpl-head {
+  background: var(--bg);
+  border-bottom: 1px solid var(--border2);
+  padding: 12px 20px;
+  font-family: 'DM Mono', monospace;
+  font-size: 11px;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: var(--text3);
+  display: flex; align-items: center; gap: 10px;
+}
+.tmpl-head span { color: var(--accent2); }
+.tmpl-body {
+  padding: 20px;
+}
+.tmpl-row {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 10px;
+  font-size: 13.5px;
+  align-items: flex-start;
+}
+.tmpl-key {
+  font-family: 'DM Mono', monospace;
+  font-size: 10px;
+  background: rgba(124,106,247,0.1);
+  border: 1px solid rgba(124,106,247,0.2);
+  color: var(--accent);
+  padding: 3px 10px;
+  border-radius: 4px;
+  white-space: nowrap;
+  min-width: 130px;
+  text-align: center;
+  flex-shrink: 0;
+}
+.tmpl-val { color: var(--text2); line-height: 1.6; font-size: 13px; padding-top: 2px; }
+
+/* ── FOOTER ── */
+footer {
+  text-align: center;
+  padding: 48px 60px;
+  border-top: 1px solid var(--border);
+  font-family: 'DM Mono', monospace;
+  font-size: 11px;
+  color: var(--text3);
+  letter-spacing: 1px;
+  margin-top: 80px;
+}
+
+/* ── ANIMATIONS ── */
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(24px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.hero > * { animation: fadeUp 0.7s ease forwards; }
+.hero .hero-tag { animation-delay: 0.1s; opacity: 0; }
+.hero h1 { animation-delay: 0.25s; opacity: 0; }
+.hero .hero-sub { animation-delay: 0.4s; opacity: 0; }
+
+@media (max-width: 700px) {
+  .hero, nav, .wrap { padding-left: 24px; padding-right: 24px; }
+  .comm-level { grid-template-columns: 1fr; gap: 8px; }
+  .matrix { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+
+<!-- HERO -->
+<section class="hero">
+  <div class="hero-grid"></div>
+  <div class="hero-tag">// PM Mastery — Dev to Lead Edition</div>
+  <h1>
+    <span class="line1">STOP BEING</span>
+    <span class="line2">JUST THE DEV.</span>
+    <span class="line3">Learn to lead people, projects & chaos</span>
+  </h1>
+  <p class="hero-sub">
+    You're about to cross the line from executing to <strong>owning</strong>. This is your complete guide — people management, stakeholder communication, hiring, conflict, estimation, and every nuance in between.
+  </p>
+  <div class="hero-scroll">scroll down</div>
+</section>
+
+<!-- NAV -->
+<nav>
+  <span class="nav-brand">PM//</span>
+  <a href="#mindset">Mindset</a>
+  <a href="#people">People</a>
+  <a href="#communication">Communication</a>
+  <a href="#estimation">Estimation</a>
+  <a href="#hiring">Hiring</a>
+  <a href="#meetings">Meetings</a>
+  <a href="#conflict">Conflict</a>
+  <a href="#stakeholders">Stakeholders</a>
+  <a href="#delegation">Delegation</a>
+  <a href="#culture">Culture</a>
+  <a href="#toolkit">Toolkit</a>
+</nav>
+
+<div class="wrap">
+
+<!-- ══════════════════════════════════
+     CHAPTER 1 — THE MINDSET SHIFT
+══════════════════════════════════ -->
+<div class="chapter" id="mindset">
+  <span class="ch-number">01</span>
+  <span class="ch-label">// The Foundation</span>
+  <h2>THE MINDSET SHIFT</h2>
+  <p class="chapter-intro">
+    The hardest part of becoming a manager isn't learning new skills. It's <strong>unlearning the dev identity.</strong> As a dev, your value came from what you built. As a lead, your value comes from what your team can build. That's a completely different game.
+  </p>
+
+  <div class="card-grid">
+    <div class="card">
+      <div class="card-accent-bar" style="background: var(--accent4)"></div>
+      <h3 style="color:var(--accent4)">Dev Brain</h3>
+      <p>I need to solve this. If I build it myself it'll be done right and fast. I measure success by features shipped.</p>
+      <div class="example">❌ "Let me just fix this myself, faster."</div>
+    </div>
+    <div class="card">
+      <div class="card-accent-bar" style="background: var(--accent3)"></div>
+      <h3 style="color:var(--accent3)">Lead Brain</h3>
+      <p>How do I help my team solve this? If I always solve it, they never grow. I measure success by team output and project health.</p>
+      <div class="example">✓ "Let me help Rahul unblock himself."</div>
+    </div>
+    <div class="card">
+      <div class="card-accent-bar" style="background: var(--accent)"></div>
+      <h3 style="color:var(--accent)">What Actually Changes</h3>
+      <p>Your calendar changes. Your conversations change. You write fewer PRs and more documents, questions, and decisions.</p>
+      <div class="example">More: alignment, clarity, unblocking<br/>Less: personal coding output</div>
+    </div>
+  </div>
+
+  <div class="callout warn">
+    <strong>⚠ The Biggest Trap</strong>
+    Being the "heroic coder who also manages." You can't do both at full speed. When you're heads-down coding, nobody's clearing blockers, aligning stakeholders, or catching risks. Pick your mode per day. Don't split-brain it.
+  </div>
+
+  <p style="color:var(--text2); font-size:14px; margin-bottom: 10px;">The four things a lead is actually responsible for:</p>
+  <ul class="num-list">
+    <li><span class="nl-title">Clarity</span><p>Everyone knows what they're building, why, and what done looks like. No one should be guessing.</p></li>
+    <li><span class="nl-title">Unblocking</span><p>Your primary job is to remove obstacles so your team can move fast. You're the barrier-remover, not the bottleneck.</p></li>
+    <li><span class="nl-title">Context</span><p>Your team knows enough about the business and project to make good decisions without asking you for every small thing.</p></li>
+    <li><span class="nl-title">Accountability</span><p>Someone owns every deliverable. Not "the team." A named person. If it's not owned, it's not happening.</p></li>
+  </ul>
+</div>
+
+<hr class="divider"/>
+
+<!-- ══════════════════════════════════
+     CHAPTER 2 — PEOPLE
+══════════════════════════════════ -->
+<div class="chapter" id="people">
+  <span class="ch-number">02</span>
+  <span class="ch-label">// Managing Humans</span>
+  <h2>UNDERSTANDING PEOPLE</h2>
+  <p class="chapter-intro">
+    People are not resources. They are humans with motivations, insecurities, ego, context, and bad days. <strong>Your job is to understand what makes each person tick</strong> — and then create conditions where they can do their best work.
+  </p>
+
+  <p style="color:var(--text2);font-size:14px;margin-bottom:16px;">The 6 personality types you'll encounter on every team:</p>
+
+  <div class="people-grid">
+    <div class="person-card">
+      <span class="p-emoji">🚀</span>
+      <h4>The High Performer</h4>
+      <p>Gets things done fast, takes initiative, needs challenge or they'll get bored and leave.</p>
+      <div class="how">Give them ownership, not tasks. Stretch them.</div>
+    </div>
+    <div class="person-card">
+      <span class="p-emoji">🐢</span>
+      <h4>The Slow But Solid</h4>
+      <p>Reliable, thorough, needs more time. Quality work but blocks fast timelines if not planned for.</p>
+      <div class="how">Assign them earlier. Don't rush — give buffer.</div>
+    </div>
+    <div class="person-card">
+      <span class="p-emoji">🔇</span>
+      <h4>The Silent One</h4>
+      <p>Never speaks up in meetings. May be blocked, confused, or just introverted. You won't know unless you ask directly.</p>
+      <div class="how">1-on-1s. Direct questions. Safe space to talk.</div>
+    </div>
+    <div class="person-card">
+      <span class="p-emoji">💬</span>
+      <h4>The Over-Talker</h4>
+      <p>Always has opinions, sometimes valid, often derailing. Good energy but needs channelling.</p>
+      <div class="how">Give them a specific role in discussion. "You own the QA input."</div>
+    </div>
+    <div class="person-card">
+      <span class="p-emoji">😤</span>
+      <h4>The Resister</h4>
+      <p>Pushes back on every change. Often because they've been burned before or feel excluded from decisions.</p>
+      <div class="how">Involve them early. Ask their opinion before deciding.</div>
+    </div>
+    <div class="person-card">
+      <span class="p-emoji">🧩</span>
+      <h4>The Context-Hungry</h4>
+      <p>Can't work without knowing WHY. Gets anxious without the full picture. Excellent when given context.</p>
+      <div class="how">Always explain the why. Brief them on project goals.</div>
+    </div>
+  </div>
+
+  <div class="callout good">
+    <strong>✓ Golden Rule of People Management</strong>
+    What motivates someone is almost never money alone. It's usually: recognition, growth, autonomy, safety, or belonging. Figure out which one drives each person on your team and act on it.
+  </div>
+
+  <h3 style="font-family:'DM Mono',monospace; font-size:12px; letter-spacing:2px; text-transform:uppercase; color:var(--accent2); margin: 28px 0 14px;">The 1-on-1 Meeting — Your Most Important Management Tool</h3>
+
+  <p style="color:var(--text2);font-size:14px;margin-bottom:16px;">This is a private meeting with each team member, every 1–2 weeks. Not a status update. A trust-building, problem-surfacing, growth conversation. Most managers skip this. That's why they're always surprised when people quit or underperform.</p>
+
+  <div class="tmpl">
+    <div class="tmpl-head"><span>Template:</span> 1-on-1 Agenda (30 min)</div>
+    <div class="tmpl-body">
+      <div class="tmpl-row"><div class="tmpl-key">0–5 min</div><div class="tmpl-val">How are you doing? (Not "how's work" — genuinely asking about them.)</div></div>
+      <div class="tmpl-row"><div class="tmpl-key">5–15 min</div><div class="tmpl-val">What's blocking you right now? What's frustrating? What needs my help?</div></div>
+      <div class="tmpl-row"><div class="tmpl-key">15–22 min</div><div class="tmpl-val">What are you learning? What do you want to get better at?</div></div>
+      <div class="tmpl-row"><div class="tmpl-key">22–28 min</div><div class="tmpl-val">Here's feedback I have for you. Here's something I noticed this week — good or needs work.</div></div>
+      <div class="tmpl-row"><div class="tmpl-key">28–30 min</div><div class="tmpl-val">Any questions for me? Anything I should know that I might not?</div></div>
+    </div>
+  </div>
+
+  <div class="callout danger">
+    <strong>🚫 Never Do This</strong>
+    Use a 1-on-1 as a status update. If you're asking "so what did you complete this week?" — that's a standup, not a 1-on-1. The moment it becomes a reporting session, people stop being honest with you.
+  </div>
+</div>
+
+<hr class="divider"/>
+
+<!-- ══════════════════════════════════
+     CHAPTER 3 — COMMUNICATION
+══════════════════════════════════ -->
+<div class="chapter" id="communication">
+  <span class="ch-number">03</span>
+  <span class="ch-label">// Talking to People</span>
+  <h2>COMMUNICATION AS A SKILL</h2>
+  <p class="chapter-intro">
+    Communication isn't about being eloquent. It's about being <strong>clear, precise, and calibrated to your audience.</strong> You speak differently to a dev than to a client than to senior management. If you don't adapt, you're always misunderstood.
+  </p>
+
+  <div class="comm-levels">
+    <div class="comm-level">
+      <div class="cl-who"><span class="tag purple">Your Dev Team</span></div>
+      <div class="cl-how">Technical details, exact requirements, edge cases, error handling, timelines per task. Be specific. They hate vague.</div>
+      <div class="cl-freq"><span class="tag green">Daily</span></div>
+    </div>
+    <div class="comm-level">
+      <div class="cl-who"><span class="tag orange">Client / POC</span></div>
+      <div class="cl-how">Business outcomes, progress on goals, risks in plain language, what needs their decision. No tech jargon.</div>
+      <div class="cl-freq"><span class="tag orange">Weekly</span></div>
+    </div>
+    <div class="comm-level">
+      <div class="cl-who"><span class="tag red">Senior Management</span></div>
+      <div class="cl-how">Status summary: on track / at risk / blocked. Budget. Timeline. What you need from them. 3 sentences max.</div>
+      <div class="cl-freq"><span class="tag blue">Fortnightly</span></div>
+    </div>
+    <div class="comm-level">
+      <div class="cl-who"><span class="tag blue">Cross-Team</span></div>
+      <div class="cl-how">What you need from them, by when, and what happens if you don't get it. Be specific about dependencies.</div>
+      <div class="cl-freq"><span class="tag purple">As needed</span></div>
+    </div>
+  </div>
+
+  <h3 style="font-family:'DM Mono',monospace; font-size:12px; letter-spacing:2px; text-transform:uppercase; color:var(--accent2); margin:28px 0 14px;">The Scripts — What to Actually Say</h3>
+
+  <div class="script">
+    <div class="script-header">Saying No to a New Feature Request</div>
+    <div class="script-body">
+      <span class="label">The situation</span>
+      <div class="line">Client/stakeholder asks for something new mid-project.</div>
+      <span class="label">What to say</span>
+      <div class="line">"That's a good idea — let me understand it fully. For this to go in, I need to assess the impact on our current timeline and scope. Can you give me 24 hours to come back with the trade-off? We'll either find a way to fit it in, or I'll show you what it moves out."</div>
+      <span class="label">Why this works</span>
+      <div class="do">You're not saying no. You're saying "I'll give you an informed answer." This builds trust and buys you time to assess properly.</div>
+    </div>
+  </div>
+
+  <div class="script">
+    <div class="script-header">Delivering Bad News (Delay, Bug, Risk)</div>
+    <div class="script-body">
+      <span class="label">Structure — always this order</span>
+      <div class="line">1. What happened (facts only, no excuses)</div>
+      <div class="line">2. Impact (what does this affect)</div>
+      <div class="line">3. What you're doing about it</div>
+      <div class="line">4. What you need from them (decision or action)</div>
+      <span class="label">Example</span>
+      <div class="line">"The payment integration is taking longer than estimated due to [specific issue]. This puts the billing module launch at risk by ~3 days. We're doing [X] to recover. I need your call on whether to delay by 3 days or reduce scope to meet the original date."</div>
+      <span class="label">Never say</span>
+      <div class="dont">"It's almost done." / "Just a small issue." / "Should be fine." — These are vague and erode trust the moment they're wrong.</div>
+    </div>
+  </div>
+
+  <div class="script">
+    <div class="script-header">Asking for Requirements You Don't Have</div>
+    <div class="script-body">
+      <span class="label">Never assume. Use this:</span>
+      <div class="line">"Before I move forward on [feature], I need clarity on [specific question]. Without this, I'll have to make an assumption that could mean rework. Can you confirm by [specific date]?"</div>
+      <span class="label">What this does</span>
+      <div class="do">Creates accountability on their end. Sets a deadline. Documents that you asked. If they miss the date, you have cover.</div>
+    </div>
+  </div>
+
+  <div class="script">
+    <div class="script-header">Giving Feedback to a Team Member</div>
+    <div class="script-body">
+      <span class="label">The SBI Framework (Situation → Behaviour → Impact)</span>
+      <div class="line">Bad: "You need to be more careful with code."</div>
+      <div class="line">Good: "In yesterday's deployment [situation], the API changes weren't backward-compatible [behaviour], which caused 2 hours of downtime and client escalation [impact]. Here's what I need going forward..."</div>
+      <span class="label">For positive feedback too</span>
+      <div class="do">"In the client demo on Tuesday, the way you explained the tracking feature without jargon — that directly got us a positive response on the next phase. Keep doing that."</div>
+    </div>
+  </div>
+</div>
+
+<hr class="divider"/>
+
+<!-- ══════════════════════════════════
+     CHAPTER 4 — ESTIMATION
+══════════════════════════════════ -->
+<div class="chapter" id="estimation">
+  <span class="ch-number">04</span>
+  <span class="ch-label">// Time & Effort</span>
+  <h2>ESTIMATION WITHOUT LYING TO YOURSELF</h2>
+  <p class="chapter-intro">
+    Bad estimates are the number one cause of missed deadlines. And missed deadlines destroy trust faster than almost anything else. <strong>The goal isn't to be optimistic. The goal is to be accurate.</strong>
+  </p>
+
+  <div class="callout danger">
+    <strong>🚫 The Dev Estimation Trap</strong>
+    Devs estimate for ideal conditions: no interruptions, no unclear requirements, no review cycles, no bugs. Real work has all of those. Your estimates must account for reality, not hope.
+  </div>
+
+  <div class="est-block">
+    <p style="color:var(--text3); font-family:'DM Mono',monospace; font-size:10px; letter-spacing:2px; text-transform:uppercase;">The 3-Point Estimation Method</p>
+    <div class="formula">E = (Optimistic + 4×Realistic + Pessimistic) / 6</div>
+    <p>For each task, ask: what's the best case, what's most likely, what's the worst case. Combine them. This accounts for uncertainty without being reckless.</p>
+  </div>
+
+  <div class="card-grid">
+    <div class="card">
+      <div class="card-accent-bar" style="background:var(--accent4)"></div>
+      <h3 style="color:var(--accent4)">Never Do This</h3>
+      <p>Give a number without buffer. "3 days" when you mean "3 days if everything goes perfectly."</p>
+      <div class="example">3 days estimate → missed → trust lost</div>
+    </div>
+    <div class="card">
+      <div class="card-accent-bar" style="background:var(--accent3)"></div>
+      <h3 style="color:var(--accent3)">Always Do This</h3>
+      <p>Pad by 30–50% for unknown unknowns. Break tasks down to sub-3-day chunks. Estimate bottom-up, not top-down.</p>
+      <div class="example">5 days estimate → done in 4 → trust built</div>
+    </div>
+    <div class="card">
+      <div class="card-accent-bar" style="background:var(--accent)"></div>
+      <h3 style="color:var(--accent)">The Buffer Rule</h3>
+      <p>Every sprint or milestone needs 20% unallocated buffer. Not for slack — for reality: code reviews, bugs, questions, deployment issues.</p>
+      <div class="example">10-day sprint → plan 8 days of work</div>
+    </div>
+  </div>
+
+  <h3 style="font-family:'DM Mono',monospace; font-size:12px; letter-spacing:2px; text-transform:uppercase; color:var(--accent2); margin:28px 0 14px;">When an Estimate is Wrong — What to Do</h3>
+
+  <ul class="num-list">
+    <li><span class="nl-title">Raise it early</span><p>As soon as you know you'll miss — tell stakeholders immediately, not on the deadline day. 3 days warning is recoverable. Day-of is a crisis.</p></li>
+    <li><span class="nl-title">Come with options, not just the problem</span><p>"We're 3 days behind. Options: (A) delay 3 days, (B) remove Feature X to hit date, (C) add a dev for 2 days. What do you prefer?"</p></li>
+    <li><span class="nl-title">Root cause it after</span><p>What made the estimate wrong? Missing requirement? Underestimated complexity? Dependency delayed? Use it to estimate better next time.</p></li>
+    <li><span class="nl-title">Never just silently crunch</span><p>Working nights to "catch up" without telling anyone destroys you and hides a systemic problem. Visibility is always better than silence.</p></li>
+  </ul>
+</div>
+
+<hr class="divider"/>
+
+<!-- ══════════════════════════════════
+     CHAPTER 5 — HIRING
+══════════════════════════════════ -->
+<div class="chapter" id="hiring">
+  <span class="ch-number">05</span>
+  <span class="ch-label">// Building a Team</span>
+  <h2>HIRING YOUR FIRST PEOPLE</h2>
+  <p class="chapter-intro">
+    Hiring badly is worse than not hiring at all. A bad hire costs 2–3x their salary in lost productivity, rework, and your time managing them. <strong>Slow down hiring. Speed up probation feedback.</strong>
+  </p>
+
+  <div class="hire-steps">
+    <div class="hire-item">
+      <div class="hire-num">1</div>
+      <div class="hire-content">
+        <h4>Write the Role, Not the Wishlist</h4>
+        <p>Define what this person will actually do in the first 90 days. Not "5 years experience in X." What problem are they solving? What does success look like?</p>
+        <div class="tip">Bad: "Senior React dev with microservices experience." Good: "Build and own the frontend dashboard for our fleet tracking module, working with an existing Laravel API."</div>
+      </div>
+    </div>
+    <div class="hire-item">
+      <div class="hire-num">2</div>
+      <div class="hire-content">
+        <h4>Test Real Work, Not Trivia</h4>
+        <p>Don't ask "what is the virtual DOM." Give them a small, real-ish task. How do they approach it? Do they ask good questions? Do they communicate when stuck?</p>
+        <div class="tip">A paid 2-hour task tells you more than a 5-round interview. It also respects their time.</div>
+      </div>
+    </div>
+    <div class="hire-item">
+      <div class="hire-num">3</div>
+      <div class="hire-content">
+        <h4>Hire for Attitude + Aptitude Over Exact Skill</h4>
+        <p>Skills can be taught. Someone who communicates clearly, handles feedback well, and is curious about problems will outperform a technically strong but difficult person every time.</p>
+        <div class="tip">Ask: "Tell me about a time you were wrong about something and had to change your approach." How they answer reveals more than any technical question.</div>
+      </div>
+    </div>
+    <div class="hire-item">
+      <div class="hire-num">4</div>
+      <div class="hire-content">
+        <h4>Onboard Like It Matters (Because It Does)</h4>
+        <p>Most leads hire and then throw people in the deep end. Bad onboarding leads to bad output which leads to a hire looking worse than they are. You will judge their ability by their first output — make sure that output had proper setup.</p>
+        <div class="tip">Week 1: Codebase tour. Week 2: Small, well-defined task. Week 3: Pair on something real. Week 4: Independent task with clear acceptance criteria.</div>
+      </div>
+    </div>
+    <div class="hire-item">
+      <div class="hire-num">5</div>
+      <div class="hire-content">
+        <h4>Give Feedback in the First 30 Days — Not the 90th</h4>
+        <p>If someone is underperforming, say it at week 3 when it's correctable. Waiting until a performance review at month 3 means 2 months of wasted time for both of you.</p>
+        <div class="tip">Use the SBI format. Be direct, be kind, be specific. "In the last sprint, [behaviour], which caused [impact]. Here's what I need to see going forward."</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="callout warn">
+    <strong>⚠ The Authority Trap</strong>
+    When you're hiring someone who will report to you, remember: you're not choosing a subordinate. You're choosing a collaborator. The best hires will push back, challenge your ideas, and know things you don't. That's the point.
+  </div>
+</div>
+
+<hr class="divider"/>
+
+<!-- ══════════════════════════════════
+     CHAPTER 6 — MEETINGS
+══════════════════════════════════ -->
+<div class="chapter" id="meetings">
+  <span class="ch-number">06</span>
+  <span class="ch-label">// Running Rooms</span>
+  <h2>MEETINGS THAT DON'T WASTE TIME</h2>
+  <p class="chapter-intro">
+    Most meetings are status updates that should have been a message. <strong>Every meeting needs a purpose, a decision, or an action — or it shouldn't exist.</strong> Your job as lead is to protect your team's deep work time.
+  </p>
+
+  <div class="meeting-grid">
+    <div class="meeting-card">
+      <div class="m-freq" style="background:rgba(106,247,184,0.1); color:var(--accent3); border:1px solid rgba(106,247,184,0.2)">Daily · 15 min</div>
+      <h4>Standup</h4>
+      <ul>
+        <li>What did you complete?</li>
+        <li>What are you doing today?</li>
+        <li>What's blocking you?</li>
+        <li>No problem-solving in standup</li>
+      </ul>
+    </div>
+    <div class="meeting-card">
+      <div class="m-freq" style="background:rgba(124,106,247,0.1); color:var(--accent); border:1px solid rgba(124,106,247,0.2)">Weekly · 60 min</div>
+      <h4>Sprint Review / Weekly Sync</h4>
+      <ul>
+        <li>What was completed this week</li>
+        <li>What's at risk or delayed</li>
+        <li>Decisions needed from team</li>
+        <li>Next week priorities set</li>
+      </ul>
+    </div>
+    <div class="meeting-card">
+      <div class="m-freq" style="background:rgba(247,162,106,0.1); color:var(--accent2); border:1px solid rgba(247,162,106,0.2)">Fortnightly · 30 min</div>
+      <h4>Stakeholder Update</h4>
+      <ul>
+        <li>Progress against milestones</li>
+        <li>Risks and mitigations</li>
+        <li>Decisions they need to make</li>
+        <li>Demo if possible</li>
+      </ul>
+    </div>
+    <div class="meeting-card">
+      <div class="m-freq" style="background:rgba(247,106,138,0.1); color:var(--accent4); border:1px solid rgba(247,106,138,0.2)">Per Sprint · 45 min</div>
+      <h4>Retrospective</h4>
+      <ul>
+        <li>What went well</li>
+        <li>What didn't go well</li>
+        <li>What we're changing next</li>
+        <li>1–2 specific action items only</li>
+      </ul>
+    </div>
+    <div class="meeting-card">
+      <div class="m-freq" style="background:rgba(106,184,247,0.1); color:var(--accent5); border:1px solid rgba(106,184,247,0.2)">1:1 · 30 min</div>
+      <h4>1-on-1</h4>
+      <ul>
+        <li>Their agenda, not yours</li>
+        <li>Blockers and frustrations</li>
+        <li>Growth and learning</li>
+        <li>Your feedback to them</li>
+      </ul>
+    </div>
+    <div class="meeting-card">
+      <div class="m-freq" style="background:rgba(247,225,106,0.1); color:var(--yellow); border:1px solid rgba(247,225,106,0.2)">As Needed · 30 min</div>
+      <h4>Decision Meeting</h4>
+      <ul>
+        <li>Only call when decision needed</li>
+        <li>Send options before the call</li>
+        <li>Decide in the meeting</li>
+        <li>Document the outcome immediately</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="callout good">
+    <strong>✓ The Meeting Hygiene Rules</strong>
+    Every meeting: has an agenda sent before. Starts on time. Ends with clear actions, owners, and deadlines written down. "We'll follow up" = nothing happens. "Vishnu will send the updated scope by Thursday EOD" = something happens.
+  </div>
+</div>
+
+<hr class="divider"/>
+
+<!-- ══════════════════════════════════
+     CHAPTER 7 — CONFLICT
+══════════════════════════════════ -->
+<div class="chapter" id="conflict">
+  <span class="ch-number">07</span>
+  <span class="ch-label">// Hard Conversations</span>
+  <h2>HANDLING CONFLICT & PRESSURE</h2>
+  <p class="chapter-intro">
+    Conflict avoided is conflict compounded. Most leads avoid hard conversations because they fear it getting worse. <strong>It always gets worse the longer you wait.</strong> The skill is not avoiding conflict — it's handling it cleanly.
+  </p>
+
+  <div class="callout">
+    <strong>The Core Principle</strong>
+    Conflict about work is healthy — it means people care. Conflict about people is toxic. Your job is to keep it about the work, not the person. "The estimate was wrong" is about work. "You always overestimate" is about the person. One resolves. One escalates.
+  </div>
+
+  <h3 style="font-family:'DM Mono',monospace; font-size:12px; letter-spacing:2px; text-transform:uppercase; color:var(--accent2); margin:28px 0 14px;">The Conflict Resolution Process</h3>
+
+  <div class="conflict-steps">
+    <div class="cs-item">
+      <div class="cs-dot">01</div>
+      <div class="cs-content">
+        <h4>Address It Early — Before It Calcifies</h4>
+        <p>Don't let tension sit for a week. A quick "hey, I noticed something — can we talk?" prevents a full blowup. The longer it waits, the more story gets built around it.</p>
+      </div>
+    </div>
+    <div class="cs-item">
+      <div class="cs-dot">02</div>
+      <div class="cs-content">
+        <h4>Private First, Group Never</h4>
+        <p>Never address personal performance or conflict in a group setting. That's humiliation. Take it private. Only bring it to the group if it affects group dynamics and only after private resolution failed.</p>
+      </div>
+    </div>
+    <div class="cs-item">
+      <div class="cs-dot">03</div>
+      <div class="cs-content">
+        <h4>Listen Before Fixing</h4>
+        <p>When someone is upset, they don't need solutions immediately. They need to feel heard. Say "tell me more" before "here's what we should do." Most conflict dissolves when both sides feel understood.</p>
+      </div>
+    </div>
+    <div class="cs-item">
+      <div class="cs-dot">04</div>
+      <div class="cs-content">
+        <h4>Separate Facts from Stories</h4>
+        <p>"You missed the deadline" is a fact. "You don't care about the project" is a story. Work with facts. Challenge stories. Get both parties to state facts only first, then address the interpretations.</p>
+      </div>
+    </div>
+    <div class="cs-item">
+      <div class="cs-dot">05</div>
+      <div class="cs-content">
+        <h4>End with Agreement + Documentation</h4>
+        <p>Every conflict resolution ends with: what we agreed on and what changes going forward. Written down. Both parties acknowledge. This isn't about bureaucracy — it's about preventing "I thought we agreed" moments.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="card-grid">
+    <div class="card">
+      <div class="card-accent-bar" style="background:var(--accent4)"></div>
+      <h3 style="color:var(--accent4)">When a Dev is Underperforming</h3>
+      <p>State the specific gap clearly. Ask if there's something you don't know (personal issues, unclear requirements, wrong tool for the job). Set clear expectations with a timeline. Check in at the midpoint. Don't wait until it's too late.</p>
+    </div>
+    <div class="card">
+      <div class="card-accent-bar" style="background:var(--accent2)"></div>
+      <h3 style="color:var(--accent2)">When a Client is Pushing</h3>
+      <p>Stay calm. Never agree under pressure. "Let me assess this and come back to you by tomorrow with a clear answer" is always better than a yes you can't keep. Pressure is a test of your spine — hold the line professionally.</p>
+    </div>
+    <div class="card">
+      <div class="card-accent-bar" style="background:var(--accent)"></div>
+      <h3 style="color:var(--accent)">When Two Team Members Clash</h3>
+      <p>Speak to each separately first. Understand both views. Bring them together only to align on working agreements, not to relitigate who was right. Focus on: what do we need to do differently going forward.</p>
+    </div>
+  </div>
+</div>
+
+<hr class="divider"/>
+
+<!-- ══════════════════════════════════
+     CHAPTER 8 — STAKEHOLDERS
+══════════════════════════════════ -->
+<div class="chapter" id="stakeholders">
+  <span class="ch-number">08</span>
+  <span class="ch-label">// Managing Up & Out</span>
+  <h2>STAKEHOLDER MANAGEMENT</h2>
+  <p class="chapter-intro">
+    Stakeholders are everyone who has an interest in the project but doesn't build it. Managing them isn't about pleasing them. <strong>It's about giving them the right information, at the right time, so they make good decisions and stay out of your team's way.</strong>
+  </p>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Type</th>
+          <th>What They Care About</th>
+          <th>How to Handle Them</th>
+          <th>Frequency</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><span class="tag red">High Power, High Interest</span></td>
+          <td>Project success, cost, timeline, business impact</td>
+          <td>Involve closely. Share risks early. Never surprise them.</td>
+          <td>Weekly/Fortnightly</td>
+        </tr>
+        <tr>
+          <td><span class="tag orange">High Power, Low Interest</span></td>
+          <td>Status summary only. Not the details.</td>
+          <td>Keep satisfied. Short updates. Escalate only when decision needed.</td>
+          <td>Monthly</td>
+        </tr>
+        <tr>
+          <td><span class="tag purple">Low Power, High Interest</span></td>
+          <td>Process, features, how it affects their daily work</td>
+          <td>Keep informed. Involve in testing/feedback. They're your champions or resisters.</td>
+          <td>Weekly</td>
+        </tr>
+        <tr>
+          <td><span class="tag blue">Low Power, Low Interest</span></td>
+          <td>Minimal — just needs to know it exists</td>
+          <td>Monitor. Don't invest heavy time. FYI updates only.</td>
+          <td>Per milestone</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="tmpl">
+    <div class="tmpl-head"><span>Template:</span> Fortnightly Stakeholder Status Update</div>
+    <div class="tmpl-body">
+      <div class="tmpl-row"><div class="tmpl-key">Overall Status</div><div class="tmpl-val">🟢 On Track / 🟡 At Risk / 🔴 Delayed — one sentence why.</div></div>
+      <div class="tmpl-row"><div class="tmpl-key">Completed</div><div class="tmpl-val">What was done since last update. Bullet points, outcome-focused, not task-focused.</div></div>
+      <div class="tmpl-row"><div class="tmpl-key">In Progress</div><div class="tmpl-val">What's being worked on now. Expected completion.</div></div>
+      <div class="tmpl-row"><div class="tmpl-key">Risks</div><div class="tmpl-val">Any risks that could affect timeline, scope, or quality. What's being done about each.</div></div>
+      <div class="tmpl-row"><div class="tmpl-key">Decisions Needed</div><div class="tmpl-val">Specific questions that need stakeholder input. With deadline for response.</div></div>
+      <div class="tmpl-row"><div class="tmpl-key">Next Milestone</div><div class="tmpl-val">What's coming next and when. Sets expectation for next update.</div></div>
+    </div>
+  </div>
+
+  <div class="callout warn">
+    <strong>⚠ The Senior Management Rule</strong>
+    Senior management hates surprises more than bad news. A bad news they knew about is manageable. A bad news that blindsided them is a career issue. Always escalate risks early, even when you're not sure it'll become a problem.
+  </div>
+</div>
+
+<hr class="divider"/>
+
+<!-- ══════════════════════════════════
+     CHAPTER 9 — DELEGATION
+══════════════════════════════════ -->
+<div class="chapter" id="delegation">
+  <span class="ch-number">09</span>
+  <span class="ch-label">// Letting Go</span>
+  <h2>DELEGATION — THE HARDEST SKILL</h2>
+  <p class="chapter-intro">
+    Most dev-turned-leads fail at delegation because they care about quality. <strong>But doing everything yourself is not quality — it's a bottleneck.</strong> Delegation done right multiplies your output without lowering it.
+  </p>
+
+  <div class="matrix">
+    <div class="matrix-cell m-high">
+      <span class="m-label">Do It Yourself</span>
+      <h4>High stakes + Only you can do it</h4>
+      <p>Architecture decisions, client-facing demos, hiring calls, critical production issues, documents that reflect your judgment.</p>
+    </div>
+    <div class="matrix-cell m-med">
+      <span class="m-label">Delegate With Oversight</span>
+      <h4>Important + Team can learn</h4>
+      <p>Feature development, code reviews, internal documentation, non-critical client communication. Check in at milestones.</p>
+    </div>
+    <div class="matrix-cell m-med">
+      <span class="m-label">Delegate and Trust</span>
+      <h4>Routine + They've done it before</h4>
+      <p>Standup facilitation, PR reviews on known modules, report generation, test case writing. Review output, not process.</p>
+    </div>
+    <div class="matrix-cell m-low">
+      <span class="m-label">Eliminate or Automate</span>
+      <h4>Low value + Recurring</h4>
+      <p>Manual status reports, repetitive data tasks, environment setup scripts. If it happens more than 3 times — automate it.</p>
+    </div>
+  </div>
+
+  <h3 style="font-family:'DM Mono',monospace; font-size:12px; letter-spacing:2px; text-transform:uppercase; color:var(--accent2); margin:28px 0 14px;">How to Delegate Correctly (Most People Do This Wrong)</h3>
+
+  <ul class="num-list">
+    <li><span class="nl-title">Delegate outcomes, not steps</span><p>"Build a filter component that allows users to filter by date range and status, with the results updating without page reload" — not "make a div with dropdowns."</p></li>
+    <li><span class="nl-title">Confirm understanding before they start</span><p>Ask them to repeat back what they're going to do. Not to check intelligence — to catch misalignment before it costs a day of work.</p></li>
+    <li><span class="nl-title">Set a check-in point, not a deadline surprise</span><p>"Come back to me when you have a working prototype, before polish — that's when I want to review." Catching issues at 30% is cheap. At 90%, it's painful.</p></li>
+    <li><span class="nl-title">Resist fixing it yourself when it's 80% right</span><p>If it works and meets acceptance criteria, let it stand. Perfecting someone else's work sends the message that their output is never enough. That kills initiative.</p></li>
+    <li><span class="nl-title">Give credit publicly, give corrections privately</span><p>When the work is good — say it in front of the team. When the work needs improvement — say it one-on-one. This builds a culture where people want to do well, not just avoid criticism.</p></li>
+  </ul>
+</div>
+
+<hr class="divider"/>
+
+<!-- ══════════════════════════════════
+     CHAPTER 10 — CULTURE
+══════════════════════════════════ -->
+<div class="chapter" id="culture">
+  <span class="ch-number">10</span>
+  <span class="ch-label">// The Invisible Layer</span>
+  <h2>BUILDING TEAM CULTURE</h2>
+  <p class="chapter-intro">
+    Culture is not perks, team lunches, or a Slack emoji. <strong>Culture is what people do when you're not watching.</strong> Do they cut corners or hold the standard? Do they speak up or go silent? That's culture. And you set it by what you tolerate, reward, and model.
+  </p>
+
+  <div class="card-grid">
+    <div class="card">
+      <div class="card-accent-bar" style="background:var(--accent3)"></div>
+      <h3 style="color:var(--accent3)">Psychological Safety</h3>
+      <p>People must feel safe saying "I don't know," "I made a mistake," or "I disagree" without fear of humiliation or punishment. If they can't, problems get hidden until they explode.</p>
+      <div class="example">How to build it: Admit your own mistakes openly first. Reward questions. Never punish honest updates.</div>
+    </div>
+    <div class="card">
+      <div class="card-accent-bar" style="background:var(--accent)"></div>
+      <h3 style="color:var(--accent)">Standards Over Rules</h3>
+      <p>Rules tell people what to do. Standards tell people what's expected of them and why. A team with strong standards self-corrects. A team with rules waits to be told.</p>
+      <div class="example">"We always document APIs before implementation — because it prevents rework, not because it's policy."</div>
+    </div>
+    <div class="card">
+      <div class="card-accent-bar" style="background:var(--accent2)"></div>
+      <h3 style="color:var(--accent2)">No Blame Culture</h3>
+      <p>When something fails: fix the system, not the person. "Why did this happen and how do we prevent it?" not "Who did this?" Blame cultures hide problems. Safe cultures surface them.</p>
+      <div class="example">Blameless post-mortems: what failed, why, what changes. Never: whose fault.</div>
+    </div>
+  </div>
+
+  <div class="callout good">
+    <strong>✓ The Lead's Behaviour Test</strong>
+    Whatever you do consistently, your team will adopt. If you skip documentation, they will. If you reply to messages at midnight, they'll feel pressured to. If you're 10 minutes late to standups, standups will become optional in their mind. You are the culture. Act accordingly.
+  </div>
+</div>
+
+<hr class="divider"/>
+
+<!-- ══════════════════════════════════
+     CHAPTER 11 — TOOLKIT
+══════════════════════════════════ -->
+<div class="chapter" id="toolkit">
+  <span class="ch-number">11</span>
+  <span class="ch-label">// Your Arsenal</span>
+  <h2>THE LEAD'S DAILY TOOLKIT</h2>
+  <p class="chapter-intro">
+    These are the habits, templates, and mental models that make the difference between a lead who's always reactive and one who's always in control.
+  </p>
+
+  <div class="card-grid">
+    <div class="card">
+      <div class="card-accent-bar" style="background:var(--accent)"></div>
+      <h3 style="color:var(--accent)">The Decision Log</h3>
+      <p>Every significant decision: what was decided, why, who approved, what alternatives were considered. Reviewed when "I thought we agreed on X" comes up.</p>
+      <div class="example">Date | Decision | Rationale | Owner | Approved by</div>
+    </div>
+    <div class="card">
+      <div class="card-accent-bar" style="background:var(--accent3)"></div>
+      <h3 style="color:var(--accent3)">The Risk Register</h3>
+      <p>Live document of known risks. Probability, impact, owner, mitigation. Review weekly. Never let a risk surprise you — you should know it's coming and have a plan.</p>
+      <div class="example">Risk | Probability | Impact | Mitigation | Owner</div>
+    </div>
+    <div class="card">
+      <div class="card-accent-bar" style="background:var(--accent2)"></div>
+      <h3 style="color:var(--accent2)">The RACI Matrix</h3>
+      <p>For every deliverable: who is Responsible (does the work), Accountable (owns outcome), Consulted (needs input), Informed (needs to know). Prevents the "I didn't know" problem.</p>
+      <div class="example">Task | R | A | C | I</div>
+    </div>
+    <div class="card">
+      <div class="card-accent-bar" style="background:var(--accent5)"></div>
+      <h3 style="color:var(--accent5)">The Weekly Review</h3>
+      <p>Every Friday: what was done, what slipped, what's at risk next week, what decisions are pending. 20 minutes. Prevents Sunday-anxiety and Monday-scramble.</p>
+      <div class="example">Done | Slipped | At Risk | Pending Decisions</div>
+    </div>
+    <div class="card">
+      <div class="card-accent-bar" style="background:var(--accent4)"></div>
+      <h3 style="color:var(--accent4)">The "3 before me" Rule</h3>
+      <p>Before someone escalates to you, they must try 3 ways to solve it themselves (docs, colleague, research). This builds independence and stops you becoming the answer machine.</p>
+      <div class="example">Tried X, Y, Z → still stuck → then comes to you.</div>
+    </div>
+    <div class="card">
+      <div class="card-accent-bar" style="background:var(--yellow)"></div>
+      <h3 style="color:var(--yellow)">The Written Confirmation Rule</h3>
+      <p>Every verbal decision gets followed up with a written summary. "As discussed, we agreed to X. Please confirm." No written confirmation = no agreement. This is Nitin's Law, and it's right.</p>
+      <div class="example">"Per our call: scope is X, deadline is Y. Confirmed?"</div>
+    </div>
+  </div>
+
+  <div class="callout" style="margin-top: 36px;">
+    <strong>// Final Mental Model</strong>
+    You are not the smartest person on the team. You are the person making sure the smartest people can work at their best. Clarity, unblocking, context, accountability — that's the whole job. Everything else is in service of those four things.
+  </div>
+</div>
+
+</div><!-- end .wrap -->
+
+<footer>
+  PM Mastery — Dev to Lead Edition &nbsp;|&nbsp; Built for Vishnu &nbsp;|&nbsp; v1.0
+</footer>
+
+</body>
+</html>

@@ -37,10 +37,13 @@ async function graphFetch(endpoint: string) {
 
   if (!response.ok) {
     const errorData = await response.json().catch(() => ({}));
-    throw new Error(errorData.error?.message || `Graph API error: ${response.statusText}`);
+    const errMsg = errorData.error?.message || `Graph API error: ${response.statusText}`;
+    console.error(`[MS Graph] Error ${response.status} for ${endpoint}:`, errMsg);
+    throw new Error(errMsg);
   }
 
-  return response.json();
+  const data = await response.json();
+  return data;
 }
 
 const stripHtml = (html: string) => {
@@ -248,13 +251,28 @@ export const downloadAttachment = async (attachment: EmailAttachment) => {
 import { dbSyncService } from "@/services/db-sync";
 
 export const fetchCoreProfile = async (email: string): Promise<GraphUser> => {
-  const user: GraphUser = await graphFetch(`/users/${email}?$select=id,displayName,mail,jobTitle,department,officeLocation,mobilePhone,accountEnabled,createdDateTime,userPrincipalName,streetAddress,city,postalCode,mailNickname`);
+  let user: GraphUser;
+  
+  try {
+    // Attempt 1: Direct ID/UPN Get (Fastest)
+    user = await graphFetch(`/users/${email}?$select=id,displayName,mail,jobTitle,department,officeLocation,mobilePhone,accountEnabled,createdDateTime,userPrincipalName,streetAddress,city,postalCode,mailNickname`);
+  } catch (error: any) {
+    // Attempt 2: Search Fallback (Robust for Aliases/Alternate catch-alls)
+    console.warn(`Direct Graph fetch failed for ${email}, attempting filter search...`);
+    const searchResult = await graphFetch(`/users?$filter=mail eq '${email}' or userPrincipalName eq '${email}'&$select=id,displayName,mail,jobTitle,department,officeLocation,mobilePhone,accountEnabled,createdDateTime,userPrincipalName,streetAddress,city,postalCode,mailNickname`);
+    
+    if (searchResult.value && searchResult.value.length > 0) {
+      user = searchResult.value[0];
+    } else {
+      throw error; // Re-throw if search find nothing
+    }
+  }
   
   // Background Cache the user profile
   dbSyncService.upsertAzureUser(user);
 
   try {
-    const managerData = await graphFetch(`/users/${email}/manager`);
+    const managerData = await graphFetch(`/users/${user.id}/manager`);
     user.manager = {
       displayName: managerData.displayName,
       mail: managerData.mail || managerData.userPrincipalName,
@@ -309,26 +327,28 @@ export const fetchUserTeams = async (email: string) => {
 
 export const fetchUserChats = async (email: string, user: GraphUser) => {
   const chatListData = await graphFetch(`/users/${email}/chats?$top=20&$expand=members`);
+  
   const chats = await Promise.all(
     chatListData.value.map(async (c: any) => {
       const otherMembers = c.members?.filter((m: any) => m.userId !== user.id && m.displayName !== user.displayName) || [];
+      
       let memberName = "Group Chat";
       if (c.chatType === "oneOnOne") {
-        memberName = otherMembers[0]?.displayName || otherMembers[0]?.email || "Unknown User";
+        memberName = otherMembers[0]?.displayName || otherMembers[0]?.email || "Private Chat";
       } else if (c.topic) {
         memberName = c.topic;
-      } else {
-        memberName = otherMembers.map((m: any) => m.displayName).join(", ") || "Group Chat";
+      } else if (otherMembers.length > 0) {
+        memberName = otherMembers.map((m: any) => m.displayName || "Unknown").join(", ");
       }
 
       return {
         id: c.id,
-        topic: c.topic,
+        topic: c.topic || null,
         chatType: c.chatType,
-        memberName,
+        memberName: memberName || "Teams Chat",
         lastMessagePreview: "Click to load messages",
         messages: [],
-        nextLink: null, // Loaded on-demand
+        nextLink: null,
       };
     })
   );

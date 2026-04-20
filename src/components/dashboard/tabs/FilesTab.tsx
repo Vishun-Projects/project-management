@@ -9,7 +9,9 @@ import { toast } from "sonner";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import JSZip from "jszip";
-import { Archive, Download, File, Folder, FolderOpen, ImageIcon, LayoutGrid, List, Loader2, ChevronRight, ArrowUpDown } from "lucide-react";
+import { Archive, Download, File, Folder, FolderOpen, ImageIcon, LayoutGrid, List, Loader2, ChevronRight, ArrowUpDown, Play, Eye } from "lucide-react";
+import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/hover-card";
+import { cn } from "@/lib/utils";
 
 interface Props {
   files: DriveItem[];
@@ -43,6 +45,113 @@ const isImageFile = (file: DriveItem) => {
   if (!file || !file.name) return false;
   const mimeType = file.file?.mimeType || "";
   return mimeType.includes("image") || !!file.name.match(/\.(png|jpg|jpeg|gif|webp)$/i);
+};
+
+const isVideoFile = (file: DriveItem) => {
+  if (!file || !file.name) return false;
+  const mimeType = file.file?.mimeType || "";
+  return mimeType.includes("video") || !!file.name.match(/\.(mp4|mov|webm|avi)$/i);
+};
+
+const isDocFile = (file: DriveItem) => {
+  if (!file || !file.name) return false;
+  const mimeType = file.file?.mimeType || "";
+  return mimeType.includes("pdf") || mimeType.includes("word") || mimeType.includes("presentation") || !!file.name.match(/\.(pdf|docx|pptx|xlsx)$/i);
+};
+
+// Sub-component for individual file thumbnails
+const FileThumbnail = ({ file, userEmail, className }: { file: DriveItem; userEmail: string; className?: string }) => {
+  const [thumbnail, setThumbnail] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    if (file.folder) return;
+    
+    setLoading(true);
+    fetchDriveItemThumbnail(userEmail, file.id)
+      .then(url => setThumbnail(url))
+      .catch(() => setThumbnail(null))
+      .finally(() => setLoading(false));
+  }, [file.id, userEmail, file.folder]);
+
+  if (file.folder) {
+    return (
+      <div className={cn("h-full w-full bg-warning/10 flex items-center justify-center", className)}>
+        <Folder className="h-2/3 w-2/3 text-warning" fill="currentColor" fillOpacity={0.8} />
+      </div>
+    );
+  }
+
+  if (thumbnail) {
+    return <img src={thumbnail} alt={file.name} className={cn("h-full w-full object-cover", className)} />;
+  }
+
+  return (
+    <div className={cn("h-full w-full bg-muted flex items-center justify-center", className)}>
+      {isImageFile(file) ? <ImageIcon className="h-1/2 w-1/2 text-primary/40" /> : isVideoFile(file) ? <Play className="h-1/2 w-1/2 text-primary/40" /> : <File className="h-1/2 w-1/2 text-muted-foreground/40" />}
+      {loading && <Loader2 className="h-4 w-4 animate-spin absolute" />}
+    </div>
+  );
+};
+
+// Comprehensive Preview Component
+const FilePreviewContent = ({ file, userEmail }: { file: DriveItem; userEmail: string }) => {
+  const [previewUrl, setPreviewUrl] = useState<string | null>(file.downloadUrl || null);
+
+  useEffect(() => {
+    if (isImageFile(file) && !previewUrl) {
+       fetchDriveItemThumbnail(userEmail, file.id).then(setPreviewUrl);
+    }
+  }, [file, userEmail, previewUrl]);
+
+  if (isVideoFile(file)) {
+    return (
+      <div className="w-full aspect-video bg-black rounded overflow-hidden">
+        <video 
+          src={file.downloadUrl} 
+          autoPlay 
+          muted 
+          loop 
+          playsInline
+          className="w-full h-full object-contain"
+        />
+      </div>
+    );
+  }
+
+  if (isImageFile(file)) {
+    return (
+      <div className="w-full aspect-square bg-muted/20 rounded overflow-hidden flex items-center justify-center">
+        {previewUrl ? (
+          <img src={previewUrl} alt={file.name} className="w-full h-full object-contain" />
+        ) : (
+          <Loader2 className="h-6 w-6 animate-spin text-primary" />
+        )}
+      </div>
+    );
+  }
+
+  if (isDocFile(file)) {
+    // Attempting to use the webUrl as an embed if possible, or a standard iframe
+    const embedUrl = file.webUrl; 
+    return (
+      <div className="w-full h-[300px] border rounded overflow-hidden bg-white">
+        <iframe 
+          src={embedUrl} 
+          className="w-full h-full" 
+          title={file.name}
+          sandbox="allow-scripts allow-same-origin"
+        />
+      </div>
+    );
+  }
+
+  return (
+    <div className="w-full p-8 flex flex-col items-center justify-center gap-3 bg-muted/10 rounded border border-dashed">
+      <File className="h-12 w-12 text-muted-foreground/40" />
+      <span className="text-xs text-muted-foreground font-medium">No Live Preview Available</span>
+    </div>
+  );
 };
 
 const FilesTab = ({ files, userEmail }: Props) => {
@@ -418,39 +527,75 @@ const FilesTab = ({ files, userEmail }: Props) => {
           ) : (
             <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-4 p-6">
               {currentFiles.map((file) => (
-                <div 
-                  key={file.id} 
-                  className={`group relative border rounded-lg p-3 hover:bg-muted/40 transition-colors flex flex-col items-center justify-center text-center gap-3 bg-card h-[140px] cursor-pointer ${selectedFiles.has(file.id) ? 'border-primary ring-1 ring-primary' : 'border-border'}`}
-                  onClick={() => handleFileClick(file)}
-                >
-                  <div className="absolute top-2 left-2 z-10" onClick={(e) => e.stopPropagation()}>
-                    <Checkbox 
-                      checked={selectedFiles.has(file.id)}
-                      onCheckedChange={(c) => toggleSelectOne(file.id, !!c)}
-                    />
-                  </div>
+                <HoverCard key={file.id} openDelay={200}>
+                  <HoverCardTrigger asChild>
+                    <div 
+                      className={`group relative border rounded-lg p-0 overflow-hidden hover:bg-muted/40 transition-all flex flex-col items-center justify-center text-center bg-card h-[180px] cursor-pointer shadow-sm hover:shadow-md ${selectedFiles.has(file.id) ? 'border-primary ring-1 ring-primary' : 'border-border'}`}
+                      onClick={() => handleFileClick(file)}
+                    >
+                      <div className="absolute top-2 left-2 z-20" onClick={(e) => e.stopPropagation()}>
+                        <Checkbox 
+                          checked={selectedFiles.has(file.id)}
+                          onCheckedChange={(c) => toggleSelectOne(file.id, !!c)}
+                        />
+                      </div>
 
-                  {file.folder ? (
-                    <div className="h-12 w-12 rounded-lg bg-warning/10 flex items-center justify-center">
-                      <Folder className="h-7 w-7 text-warning" fill="currentColor" fillOpacity={0.8} />
+                      {/* Live Thumbnail / Icon */}
+                      <div className="w-full flex-1 relative bg-muted/5 min-h-0">
+                         <FileThumbnail file={file} userEmail={userEmail} />
+                         {!file.folder && (
+                           <div className="absolute inset-0 bg-black/0 group-hover:bg-black/10 transition-colors flex items-center justify-center opacity-0 group-hover:opacity-100">
+                              <Eye className="text-white h-6 w-6 drop-shadow-md" />
+                           </div>
+                         )}
+                      </div>
+                      
+                      <div className="w-full p-2.5 bg-card border-t border-border/50">
+                        <p className="text-xs font-semibold text-foreground truncate w-full" title={file.name}>{file.name}</p>
+                        <p className="text-[10px] text-muted-foreground mt-0.5 flex items-center justify-center gap-1">
+                          {file.folder ? (
+                            <><span>{file.folder.childCount} items</span></>
+                          ) : (
+                            <>
+                              <span>{formatSize(file.size)}</span>
+                              <span>•</span>
+                              <span>{formatSafeDate(file.lastModifiedDateTime, "MMM dd")}</span>
+                            </>
+                          )}
+                        </p>
+                      </div>
                     </div>
-                  ) : isImageFile(file) ? (
-                    <div className="h-12 w-12 rounded-lg bg-blue-500/10 flex items-center justify-center">
-                      <ImageIcon className="h-7 w-7 text-blue-500" />
-                    </div>
-                  ) : (
-                    <div className="h-12 w-12 rounded-lg bg-muted flex items-center justify-center">
-                      <File className="h-7 w-7 text-muted-foreground" />
-                    </div>
-                  )}
+                  </HoverCardTrigger>
                   
-                  <div className="w-full">
-                    <p className="text-sm font-medium text-foreground truncate w-full" title={file.name}>{file.name}</p>
-                    <p className="text-[10px] text-muted-foreground mt-0.5">
-                      {file.folder ? `${file.folder.childCount} items` : formatSize(file.size)}
-                    </p>
-                  </div>
-                </div>
+                  {!file.folder && (
+                    <HoverCardContent className="w-80 p-0 border-none shadow-2xl overflow-hidden bg-popover/95 backdrop-blur-sm z-[100]" side="right" align="start" sideOffset={12}>
+                       <div className="p-3 bg-muted/40 border-b border-border flex items-center justify-between">
+                          <div className="flex items-center gap-2 max-w-[200px]">
+                            {isImageFile(file) ? <ImageIcon className="h-3.5 w-3.5 text-blue-400" /> : isVideoFile(file) ? <Play className="h-3.5 w-3.5 text-red-400" /> : <File className="h-3.5 w-3.5 text-muted-foreground" />}
+                            <span className="text-[11px] font-bold truncate">{file.name}</span>
+                          </div>
+                          <span className="text-[10px] text-muted-foreground uppercase tracking-wider font-bold">{formatSize(file.size)}</span>
+                       </div>
+                       
+                       <FilePreviewContent file={file} userEmail={userEmail} />
+                       
+                       <div className="p-3 bg-card flex flex-col gap-2">
+                          <div className="flex items-center justify-between text-[10px]">
+                             <span className="text-muted-foreground">Last Modified</span>
+                             <span className="font-semibold">{formatSafeDate(file.lastModifiedDateTime)}</span>
+                          </div>
+                          <div className="grid grid-cols-2 gap-2 mt-1">
+                             <Button size="sm" variant="outline" className="h-7 text-[10px] font-bold uppercase tracking-tight" onClick={(e) => { e.stopPropagation(); handleDownloadResource(file); }}>
+                               <Download className="h-3 w-3 mr-1" /> Download
+                             </Button>
+                             <Button size="sm" variant="secondary" className="h-7 text-[10px] font-bold uppercase tracking-tight" onClick={(e) => { e.stopPropagation(); window.open(file.webUrl, "_blank"); }}>
+                               <Archive className="h-3 w-3 mr-1" /> Open Web
+                             </Button>
+                          </div>
+                       </div>
+                    </HoverCardContent>
+                  )}
+                </HoverCard>
               ))}
               {currentFiles.length === 0 && !isLoading && (
                 <div className="col-span-full py-12 flex flex-col items-center justify-center text-muted-foreground gap-2">

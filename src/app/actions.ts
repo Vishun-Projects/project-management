@@ -83,33 +83,52 @@ export async function loginUser(formData: FormData) {
   const email = formData.get('email') as string;
   const password = formData.get('password') as string;
 
-  const supabase = await getSupabase();
-  const { data: user, error } = await supabase
-    .from('users')
-    .select('*, role:roles(*)')
-    .eq('email', email.trim())
-    .single();
-
-  if (error || !user) {
-    throw new Error('Invalid email or password');
+  if (!email || !password) {
+    throw new Error('Email and password are required');
   }
 
-  const isValid = await compare(password, user.password_hash);
-  if (!isValid) {
-    throw new Error('Invalid email or password');
-  }
+  try {
+    const supabase = await getSupabase();
+    const { data: user, error } = await supabase
+      .from('users')
+      .select('*, role:roles(*)')
+      .eq('email', email.trim())
+      .single();
 
-  // Check MFA
-  if (user.mfa_enabled) {
-    const otp = Math.floor(100000 + Math.random() * 900000).toString();
-    // In a real app, save this OTP in a secure sessions/token table with expiry.
-    // For this prototype, we'll store it in a temporary local cache or just return it for the verification flow.
-    // For now, let's just send the email and redirect.
-    await sendMfaEmail(user.email, otp);
-    redirect(`/auth/verify-mfa?email=${encodeURIComponent(user.email)}&challenge=${otp}`); // Insecure challenge passing for demo purposes
-  }
+    if (error) {
+      console.error('[Database Error]', error.message);
+      if (error.code === 'PGRST116') { // No rows found
+        throw new Error('Invalid email or password');
+      }
+      throw new Error('System error: Database connection failed. Please try again later.');
+    }
 
-  await setSession(user);
+    if (!user || !user.password_hash) {
+      throw new Error('Invalid email or password');
+    }
+
+    const isValid = await compare(password, user.password_hash);
+    if (!isValid) {
+      throw new Error('Invalid email or password');
+    }
+
+    // Check MFA
+    if (user.mfa_enabled) {
+      const otp = Math.floor(100000 + Math.random() * 900000).toString();
+      await sendMfaEmail(user.email, otp);
+      redirect(`/auth/verify-mfa?email=${encodeURIComponent(user.email)}&challenge=${otp}`);
+    }
+
+    await setSession(user);
+    // Use response based redirect for better client-side handling
+  } catch (err: any) {
+    // Re-throw redirect errors so Next.js handles them
+    if (err.digest?.startsWith('NEXT_REDIRECT')) throw err;
+    
+    console.error('[Login Server Error]', err.message);
+    throw new Error(err.message || 'An unexpected error occurred during login');
+  }
+  
   redirect('/');
 }
 
@@ -209,19 +228,32 @@ export async function deactivateUser(userId: string) {
 }
 
 export async function getUser() {
-  const session = await getSession();
-  if (!session) return null;
+  try {
+    const session = await getSession();
+    if (!session) return null;
 
-  const profile = await prisma.user.findUnique({
-    where: { id: session.user.id },
-    include: {
-      role: true
+    try {
+      const profile = await prisma.user.findUnique({
+        where: { id: session.user.id },
+        include: {
+          role: true
+        }
+      });
+
+      if (!profile) return { ...session.user, profile: null };
+      return { ...session.user, profile };
+    } catch (dbError) {
+      console.error("[getUser] Prisma fetch failed, falling back to session:", (dbError as any)?.message);
+      // Fallback: If DB is down, use the data already stored in the session JWT
+      return { 
+        ...session.user, 
+        profile: session.user 
+      };
     }
-  });
-
-  if (!profile) return null;
-
-  return { ...session.user, profile };
+  } catch (err) {
+    console.error("[getUser] Critical session error:", err);
+    return null;
+  }
 }
 
 // --- PROJECT ACTIONS ---
@@ -257,7 +289,7 @@ export async function getProjects(): Promise<(Project & { _count?: { tasks: numb
       progress: p.progress,
       owner: p.owner,
       owner_img: p.ownerImg,
-      created_at: p.createdAt,
+      created_at: p.createdAt.toISOString(),
       priority_color: p.priorityColor,
       repository_url: p.repositoryUrl,
       _count: p._count
@@ -878,14 +910,22 @@ export async function toggleSubtask(subtaskId: string, isCompleted: boolean) {
 // --- LOG ACTIONS ---
 
 export async function getLogs(): Promise<Log[]> {
-  const supabase = await getSupabase();
-  const { data, error } = await supabase
-    .from('logs')
-    .select('*')
-    .order('created_at', { ascending: false })
-    .limit(100);
-  if (error) { console.error('[getLogs]', error.message); return []; }
-  return data || [];
+  try {
+    const supabase = await getSupabase();
+    const { data, error } = await supabase
+      .from('logs')
+      .select('*')
+      .order('created_at', { ascending: false })
+      .limit(100);
+    if (error) { 
+      console.error('[getLogs] Supabase error:', error.message); 
+      return []; 
+    }
+    return data || [];
+  } catch (err) {
+    console.error('[getLogs] Critical failure:', err);
+    return [];
+  }
 }
 
 export async function createLog(type: 'info' | 'error' | 'success', message: string, source: string) {
@@ -1980,4 +2020,17 @@ export async function generateReleaseNotes(releaseId: string) {
 
   revalidatePath('/releases');
   return notes;
+}
+
+export async function getUpcomingReleases() {
+  try {
+    return await (prisma as any).release.findMany({ 
+      where: { status: 'RC' }, 
+      take: 3, 
+      orderBy: { releaseDate: 'asc' } 
+    });
+  } catch (err) {
+    console.error('[getUpcomingReleases] Failed:', err);
+    return [];
+  }
 }

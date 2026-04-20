@@ -15,7 +15,8 @@ import {
   ShieldAlert, 
   Zap, 
   Rocket,
-  List 
+  List,
+  GraduationCap
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { signOut } from "@/app/actions";
@@ -29,6 +30,7 @@ const navigation = [
   { name: 'Projects', href: '/projects', icon: FolderKanban },
   { name: 'Team Directory', href: '/team', icon: Users },
   { name: 'Enterprise', href: '/enterprise', icon: Package },
+  { name: 'Engineering Library', href: '/mastery', icon: GraduationCap },
 ];
 
 const systemNavigation = [
@@ -38,7 +40,7 @@ const systemNavigation = [
   { name: 'Logs', href: '/logs', icon: ScrollText },
 ];
 
-function SidebarComponent({ user }: { user: any }) {
+function SidebarComponent({ user, className }: { user: any, className?: string }) {
   const pathname = usePathname();
   const queryClient = useQueryClient();
   const settings = (user?.profile?.settings as Record<string, any>) ?? {};
@@ -77,8 +79,10 @@ function SidebarComponent({ user }: { user: any }) {
 
   return (
     <aside className={cn(
-      "fixed left-0 top-0 h-full border-r border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 flex flex-col h-screen overflow-y-auto z-50 transition-all duration-300",
-      isCollapsed ? "w-20" : "w-64"
+      "left-0 top-0 h-full border-r border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 flex flex-col h-screen overflow-y-auto z-50 transition-all duration-300",
+      isCollapsed ? "w-20" : "w-64",
+      "fixed", // Default to fixed for desktop
+      className
     )}>
       {/* Brand Header */}
       <div className="h-16 flex items-center px-6 border-b border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900">
@@ -136,8 +140,8 @@ function SidebarComponent({ user }: { user: any }) {
              {navigation.map((item) => {
                const isActive = pathname === item.href;
                
-               // Restricted Access Check for Enterprise
-               if (item.href === '/enterprise' && user?.email !== 'vishunvishwakarma90211@gmail.com') {
+               // Restricted Access Check for Enterprise & Mastery
+               if ((item.href === '/enterprise' || item.href === '/mastery') && user?.email !== 'vishunvishwakarma90211@gmail.com') {
                  return null;
                }
 

@@ -11,7 +11,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
-import { getUser, getProjects, getTasks, getLogs } from "@/app/actions";
+import { getUser, getProjects, getTasks, getLogs, getUpcomingReleases } from "@/app/actions";
 import { Task, Project } from "@/types";
 import prisma from "@/lib/prisma";
 import dynamic from "next/dynamic";
@@ -32,11 +32,7 @@ export default async function DashboardPage() {
 
   const activeProjects = projects.filter((p: any) => p.status === 'Active');
   const criticalBugs = tasks.filter((t: Task) => t.type === 'Bug' && t.priority === 'Critical' && t.status !== 'Done');
-  const upcomingReleases = (await (prisma as any).release.findMany({ 
-    where: { status: 'RC' }, 
-    take: 3, 
-    orderBy: { releaseDate: 'asc' } 
-  })) || [];
+  const upcomingReleases = await getUpcomingReleases();
 
   const recentLogs = logs.slice(0, 4);
 

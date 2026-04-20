@@ -400,7 +400,7 @@ const config = {
       "value": "prisma-client-js"
     },
     "output": {
-      "value": "C:\\Users\\vishnu.vishwakarma\\Downloads\\aye aye sir\\jira-lite\\prisma\\client-v3",
+      "value": "C:\\Users\\vishnu.vishwakarma\\Desktop\\Projects\\jajaa\\project-management\\prisma\\client-v3",
       "fromEnvVar": null
     },
     "config": {
@@ -414,7 +414,7 @@ const config = {
       }
     ],
     "previewFeatures": [],
-    "sourceFilePath": "C:\\Users\\vishnu.vishwakarma\\Downloads\\aye aye sir\\jira-lite\\prisma\\schema.prisma",
+    "sourceFilePath": "C:\\Users\\vishnu.vishwakarma\\Desktop\\Projects\\jajaa\\project-management\\prisma\\schema.prisma",
     "isCustomOutput": true
   },
   "relativeEnvPaths": {
@@ -428,6 +428,7 @@ const config = {
     "db"
   ],
   "activeProvider": "postgresql",
+  "postinstall": false,
   "inlineDatasources": {
     "db": {
       "url": {

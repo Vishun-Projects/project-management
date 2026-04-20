@@ -17,20 +17,23 @@ const SearchBar = ({ onSearch, isLoading }: SearchBarProps) => {
   };
 
   return (
-    <form onSubmit={handleSubmit} className="flex items-center gap-3 w-full max-w-2xl mx-auto">
-      <div className="relative flex-1">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+    <form onSubmit={handleSubmit} className="flex flex-col sm:flex-row items-center gap-2 w-full max-w-2xl px-1">
+      <div className="relative w-full sm:flex-1">
+        <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground/50" />
         <Input
           type="email"
-          placeholder="Enter user email (e.g. user@company.com)"
+          placeholder="Search member email..."
           value={email}
           onChange={(e) => setEmail(e.target.value)}
-          className="pl-10 h-12 bg-card border-border text-card-foreground"
+          className="pl-11 h-10 bg-[#f7f7f5] dark:bg-muted/30 border-none text-[13px] font-medium placeholder:text-muted-foreground/40 rounded-full"
         />
       </div>
-      <Button type="submit" disabled={isLoading || !email.trim()} className="h-12 px-6">
-        {isLoading ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Search className="h-4 w-4 mr-2" />}
-        Fetch Details
+      <Button 
+        type="submit" 
+        disabled={isLoading || !email.trim()} 
+        className="h-10 px-6 w-full sm:w-auto font-medium text-[13px] rounded-full bg-zinc-900 dark:bg-zinc-100 text-background dark:text-foreground hover:opacity-90 transition-opacity"
+      >
+        {isLoading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : "Fetch Hub"}
       </Button>
     </form>
   );

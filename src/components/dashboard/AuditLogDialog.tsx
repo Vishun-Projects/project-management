@@ -2,12 +2,48 @@ import { useState, useEffect } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
-import { Shield, Clock, User, Activity, Loader2, AlertTriangle } from "lucide-react";
+import { Shield, Clock, User, Activity, Loader2, AlertTriangle, Code, Copy, Check } from "lucide-react";
 import { fetchDirectoryAudits } from "@/services/microsoft-graph";
 import { dbSyncService } from "@/services/db-sync";
 import { format } from "date-fns";
 import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
+
+const MetadataViewer = ({ log }: { log: any }) => {
+  const [copied, setCopied] = useState(false);
+
+  const handleCopy = () => {
+    navigator.clipboard.writeText(JSON.stringify(log, null, 2));
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  };
+
+  return (
+    <Dialog>
+      <DialogTrigger asChild>
+        <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-primary">
+          <Code className="h-4 w-4" />
+        </Button>
+      </DialogTrigger>
+      <DialogContent className="max-w-3xl max-h-[80vh] flex flex-col">
+        <DialogHeader className="flex flex-row items-center justify-between pr-6">
+          <DialogTitle className="text-sm font-mono flex items-center gap-2">
+            Raw Metadata: {log.id}
+          </DialogTitle>
+          <Button variant="outline" size="sm" onClick={handleCopy} className="h-8 gap-2">
+            {copied ? <Check className="h-3.5 w-3.5 text-green-500" /> : <Copy className="h-3.5 w-3.5" />}
+            {copied ? "Copied" : "Copy JSON"}
+          </Button>
+        </DialogHeader>
+        <ScrollArea className="flex-1 bg-muted/50 rounded-lg border border-border mt-4">
+          <pre className="p-4 text-[10px] font-mono leading-relaxed overflow-x-auto whitespace-pre-wrap">
+            {JSON.stringify(log, null, 2)}
+          </pre>
+        </ScrollArea>
+      </DialogContent>
+    </Dialog>
+  );
+};
 
 const AuditLogDialog = () => {
   const [logs, setLogs] = useState<any[]>([]);
@@ -91,7 +127,8 @@ const AuditLogDialog = () => {
             </div>
           ) : (
             <ScrollArea className="h-[60vh] rounded-md border border-border">
-              <Table>
+              <div className="min-w-[900px]">
+                <Table>
                 <TableHeader className="bg-muted sticky top-0 z-10">
                   <TableRow>
                     <TableHead className="w-[180px]">Date & Time</TableHead>
@@ -99,31 +136,31 @@ const AuditLogDialog = () => {
                     <TableHead>Activity</TableHead>
                     <TableHead>Target Resource</TableHead>
                     <TableHead>Actor (Who)</TableHead>
-                    <TableHead className="text-right">Result</TableHead>
+                    <TableHead className="text-right">Response</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {logs.length > 0 ? (
                     logs.map((log) => (
                       <TableRow key={log.id}>
-                        <TableCell className="text-xs whitespace-nowrap">
+                        <TableCell className="text-[11px] whitespace-nowrap">
                           <div className="flex items-center gap-1.5 font-medium">
                             <Clock className="h-3 w-3 text-muted-foreground" />
-                            {format(new Date(log.activityDateTime), "MMM dd, HH:mm:ss")}
+                            {format(new Date(log.activityDateTime), "MMM dd, HH:mm")}
                           </div>
                         </TableCell>
-                        <TableCell>
-                          <Badge variant="outline" className="text-[10px] font-normal uppercase bg-muted/20">
+                        <TableCell className="whitespace-nowrap">
+                          <Badge variant="outline" className="text-[9px] font-normal uppercase bg-muted/20">
                             {log.category}
                           </Badge>
                         </TableCell>
-                        <TableCell className="max-w-[200px]">
+                        <TableCell className="min-w-[150px]">
                           <div className="flex flex-col">
                             <span className="text-sm font-medium leading-tight">{log.activityDisplayName}</span>
                             <span className="text-[10px] text-muted-foreground mt-0.5">{log.operationType}</span>
                           </div>
                         </TableCell>
-                        <TableCell>
+                        <TableCell className="max-w-[200px]">
                           <div className="flex flex-col">
                             <span className="text-sm font-medium">{getTargetName(log)}</span>
                             <span className="text-[10px] text-muted-foreground uppercase">{getTargetType(log)}</span>
@@ -141,7 +178,7 @@ const AuditLogDialog = () => {
                                 ))}
                                 {log.targetResources[0].modifiedProperties.length > 2 && (
                                   <span className="text-[8px] text-muted-foreground italic">
-                                    +{log.targetResources[0].modifiedProperties.length - 2} more changes...
+                                    +{log.targetResources[0].modifiedProperties.length - 2} more...
                                   </span>
                                 )}
                               </div>
@@ -153,18 +190,21 @@ const AuditLogDialog = () => {
                             <div className="h-6 w-6 rounded-full bg-primary/10 flex items-center justify-center">
                               <User className="h-3 w-3 text-primary" />
                             </div>
-                            <span className="text-xs truncate max-w-[120px]">
+                            <span className="text-xs truncate max-w-[100px]">
                               {log.initiatedBy?.user?.userPrincipalName || log.initiatedBy?.app?.displayName || "System"}
                             </span>
                           </div>
                         </TableCell>
                         <TableCell className="text-right">
-                          <Badge 
-                            variant={log.result === "success" ? "success" : "destructive" as any} 
-                            className="text-[10px] uppercase px-1.5 h-5"
-                          >
-                            {log.result}
-                          </Badge>
+                          <div className="flex items-center justify-end gap-3">
+                            <Badge 
+                              variant={log.result === "success" ? "success" : "destructive" as any} 
+                              className="text-[9px] uppercase px-1.5 h-5 font-bold"
+                            >
+                              {log.result}
+                            </Badge>
+                            <MetadataViewer log={log} />
+                          </div>
                         </TableCell>
                       </TableRow>
                     ))
@@ -177,6 +217,7 @@ const AuditLogDialog = () => {
                   )}
                 </TableBody>
               </Table>
+             </div>
               
               {nextLink && (
                 <div className="p-4 flex justify-center border-t border-border">

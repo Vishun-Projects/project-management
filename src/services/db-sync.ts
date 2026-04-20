@@ -16,7 +16,11 @@ export const dbSyncService = {
       if (!response.ok) return [];
       return await response.json();
     } catch (e) {
-      console.error("Failed to fetch all cached users:", e);
+      if (e instanceof TypeError && e.message.includes("fetch")) {
+        console.warn("Local sync server is offline (3001). Using live Microsoft Graph data only.");
+      } else {
+        console.error("Failed to fetch all cached users:", e);
+      }
       return [];
     }
   },
@@ -58,7 +62,10 @@ export const dbSyncService = {
         manager: data.manager_name ? { displayName: data.manager_name, mail: "" } : null,
       };
     } catch (e) {
-      console.error("MySQL network connectivity failed:", e);
+      // Quietly fail for connectivity issues to keep UX clean
+      if (!(e instanceof TypeError && e.message.includes("fetch"))) {
+        console.error("MySQL network connectivity failed:", e);
+      }
       return null;
     }
   },
@@ -144,7 +151,9 @@ export const dbSyncService = {
         console.error("Failed to Sync User to MySQL:", errData || response.statusText);
       }
     } catch (e) {
-      console.error("MySQL Sync process write execution failed:", e);
+      if (!(e instanceof TypeError && e.message.includes("fetch"))) {
+        console.error("MySQL Sync process write execution failed:", e);
+      }
     }
   }
 };

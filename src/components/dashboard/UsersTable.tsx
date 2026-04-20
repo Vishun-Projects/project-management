@@ -1,10 +1,10 @@
-import { useState } from "react";
+"use client";
+
+import React, { useState } from "react";
 import { GraphUser } from "@/types/user";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Eye, User, ChevronLeft, ChevronRight } from "lucide-react";
-import { Card, CardContent, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
+import { ChevronLeft, ChevronRight, User } from "lucide-react";
+import { Button } from "@/components/ui/button";
 
 interface UsersTableProps {
   users: GraphUser[];
@@ -14,7 +14,7 @@ interface UsersTableProps {
 
 const UsersTable = ({ users, onViewDetails, isLoading }: UsersTableProps) => {
   const [currentPage, setCurrentPage] = useState(0);
-  const pageSize = 10;
+  const pageSize = 12;
   
   const totalPages = Math.ceil(users.length / pageSize);
   const paginatedUsers = users.slice(currentPage * pageSize, (currentPage + 1) * pageSize);
@@ -28,138 +28,83 @@ const UsersTable = ({ users, onViewDetails, isLoading }: UsersTableProps) => {
   };
 
   return (
-    <Card className="w-full border-border shadow-md">
-      <CardHeader className="pb-3 px-6">
-        <div className="flex items-center justify-between">
-          <div>
-            <CardTitle className="text-xl font-bold flex items-center gap-2">
-              <User className="h-5 w-5 text-primary" /> Directory Users
-            </CardTitle>
-            <p className="text-sm text-muted-foreground mt-1">Listing recently active organization members ({pageSize} per page)</p>
+    <div className="bg-background">
+      <div className="divide-y divide-border border-y border-border">
+        {isLoading ? (
+          Array.from({ length: 5 }).map((_, i) => (
+            <div key={i} className="p-6 animate-pulse bg-muted/5 flex gap-6 items-center">
+              <div className="w-8 h-8 rounded-full bg-muted" />
+              <div className="space-y-2 flex-1">
+                <div className="h-4 w-32 bg-muted rounded" />
+                <div className="h-3 w-48 bg-muted rounded" />
+              </div>
+            </div>
+          ))
+        ) : paginatedUsers.length > 0 ? (
+          paginatedUsers.map((user, index) => (
+            <div 
+              key={user.id} 
+              onClick={() => onViewDetails(user.mail || user.userPrincipalName)}
+              className="p-6 hover:bg-muted/30 transition-all flex gap-6 items-start cursor-pointer group"
+            >
+              <div className="text-[12px] font-medium text-muted-foreground w-8 shrink-0 pt-0.5">
+                {(currentPage * pageSize + index + 1).toString().padStart(2, '0')}
+              </div>
+              <div className="flex-1 space-y-1 min-w-0">
+                <div className="flex items-center gap-3">
+                  <h4 className="text-[14px] font-medium text-foreground group-hover:underline underline-offset-4 decoration-muted-foreground/30">{user.displayName}</h4>
+                  <Badge variant="secondary" className="text-[9px] px-1.5 py-0 bg-muted text-muted-foreground border-none font-medium uppercase tracking-tight">
+                    {user.department || "General"}
+                  </Badge>
+                  {!user.accountEnabled && (
+                    <Badge variant="destructive" className="text-[9px] px-1.5 py-0 uppercase tracking-tight">Disabled</Badge>
+                  )}
+                </div>
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] text-muted-foreground">
+                  <span className="font-medium text-foreground/70">{user.jobTitle || "Standard Member"}</span>
+                  <span className="opacity-50">•</span>
+                  <span>{user.mail || user.userPrincipalName}</span>
+                </div>
+              </div>
+            </div>
+          ))
+        ) : (
+          <div className="p-20 text-center space-y-2 opacity-50">
+            <User className="h-6 w-6 mx-auto text-muted-foreground" />
+            <p className="text-[13px] font-medium">No directory members found</p>
           </div>
-          <div className="flex items-center gap-2">
-            <Badge variant="outline" className="px-3 py-1 bg-primary/5 text-primary border-primary/20">
-              {users.length} Users Total
-            </Badge>
-          </div>
-        </div>
-      </CardHeader>
-      <CardContent className="px-0">
-        <div className="overflow-x-auto">
-          <Table>
-            <TableHeader className="bg-muted/50">
-              <TableRow>
-                <TableHead className="w-[80px] pl-6">Sr. No</TableHead>
-                <TableHead className="w-[280px]">Display Name</TableHead>
-                <TableHead>Email / Principal Name</TableHead>
-                <TableHead>Department</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead className="text-right pr-6">Action</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {isLoading ? (
-                Array.from({ length: 5 }).map((_, i) => (
-                  <TableRow key={i}>
-                    <TableCell colSpan={6} className="py-8 text-center animate-pulse text-muted-foreground">
-                      Loading users directory...
-                    </TableCell>
-                  </TableRow>
-                ))
-              ) : paginatedUsers.length > 0 ? (
-                paginatedUsers.map((user, index) => (
-                  <TableRow key={user.id} className="hover:bg-muted/30 transition-colors">
-                    <TableCell className="pl-6 font-medium text-muted-foreground">
-                      {currentPage * pageSize + index + 1}
-                    </TableCell>
-                    <TableCell className="font-medium">
-                      <div className="flex flex-col">
-                        <span>{user.displayName}</span>
-                        <span className="text-xs text-muted-foreground font-normal">{user.jobTitle || "No Title"}</span>
-                      </div>
-                    </TableCell>
-                    <TableCell className="text-muted-foreground">
-                      {user.mail || user.userPrincipalName}
-                    </TableCell>
-                    <TableCell>
-                      <span className="inline-flex px-2 py-1 rounded-md bg-muted text-xs font-medium">
-                        {user.department || "Organization"}
-                      </span>
-                    </TableCell>
-                    <TableCell>
-                      <Badge variant={user.accountEnabled ? "success" : "destructive" as any} className="text-[10px] uppercase tracking-wider">
-                        {user.accountEnabled ? "Active" : "Disabled"}
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="text-right pr-6">
-                      <Button 
-                        variant="ghost" 
-                        size="sm" 
-                        className="h-8 hover:bg-primary hover:text-primary-foreground transition-all flex items-center gap-2"
-                        onClick={() => onViewDetails(user.mail || user.userPrincipalName)}
-                      >
-                        <Eye className="h-3.5 w-3.5" /> View Details
-                      </Button>
-                    </TableCell>
-                  </TableRow>
-                ))
-              ) : (
-                <TableRow>
-                  <TableCell colSpan={6} className="py-20 text-center">
-                    <div className="flex flex-col items-center justify-center space-y-3">
-                      <div className="p-4 rounded-full bg-muted">
-                        <User className="h-8 w-8 text-muted-foreground" />
-                      </div>
-                      <p className="text-muted-foreground">No users found in directory.</p>
-                    </div>
-                  </TableCell>
-                </TableRow>
-              )}
-            </TableBody>
-          </Table>
-        </div>
-      </CardContent>
+        )}
+      </div>
+
+      {/* Minimal Pagination */}
       {totalPages > 1 && (
-        <CardFooter className="px-6 py-4 border-t border-border flex items-center justify-between bg-muted/20">
-          <div className="text-sm text-muted-foreground">
-            Showing <span className="font-medium text-foreground">{currentPage * pageSize + 1}</span> to <span className="font-medium text-foreground">{Math.min((currentPage + 1) * pageSize, users.length)}</span> of <span className="font-medium text-foreground">{users.length}</span> users
+        <div className="p-6 flex items-center justify-between border-t border-border">
+          <div className="text-[12px] text-muted-foreground font-medium">
+            Showing <span className="text-foreground">{currentPage * pageSize + 1}</span> to <span className="text-foreground">{Math.min((currentPage + 1) * pageSize, users.length)}</span> of <span className="text-foreground">{users.length}</span>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1">
             <Button
-              variant="outline"
+              variant="ghost"
               size="sm"
               onClick={handlePrevious}
               disabled={currentPage === 0}
-              className="h-8"
+              className="h-8 text-[12px] font-medium hover:bg-muted"
             >
-              <ChevronLeft className="h-4 w-4 mr-1" /> Previous
+              <ChevronLeft className="h-3.5 w-3.5 mr-1" /> Previous
             </Button>
-            <div className="flex items-center gap-1 mx-2">
-              {Array.from({ length: totalPages }).map((_, i) => (
-                <Button
-                  key={i}
-                  variant={currentPage === i ? "default" : "outline"}
-                  size="sm"
-                  onClick={() => setCurrentPage(i)}
-                  className="h-8 w-8 p-0"
-                >
-                  {i + 1}
-                </Button>
-              ))}
-            </div>
             <Button
-              variant="outline"
+              variant="ghost"
               size="sm"
               onClick={handleNext}
               disabled={currentPage === totalPages - 1}
-              className="h-8"
+              className="h-8 text-[12px] font-medium hover:bg-muted"
             >
-              Next <ChevronRight className="h-4 w-4 ml-1" />
+              Next <ChevronRight className="h-3.5 w-3.5 ml-1" />
             </Button>
           </div>
-        </CardFooter>
+        </div>
       )}
-    </Card>
+    </div>
   );
 };
 

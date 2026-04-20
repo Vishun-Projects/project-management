@@ -1,0 +1,1088 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Project Playbook — Vishnu's Engineering Bible</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=JetBrains+Mono:wght@400;500&family=Lora:ital,wght@0,400;0,500;1,400&display=swap');
+
+  :root {
+    --ink: #0e0e0e;
+    --paper: #f5f0e8;
+    --paper2: #ede8dc;
+    --accent: #c0392b;
+    --accent2: #e67e22;
+    --muted: #6b6560;
+    --tag-bg: #1a1a1a;
+    --tag-fg: #f5f0e8;
+    --border: #c9c2b5;
+    --warn: #7d4e00;
+    --warn-bg: #fff8ee;
+    --green: #1a5c38;
+    --green-bg: #edf7f2;
+    --code: #2c2c2c;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--paper);
+    color: var(--ink);
+    font-family: 'Lora', Georgia, serif;
+    font-size: 15px;
+    line-height: 1.75;
+    padding: 0 0 80px;
+  }
+
+  /* ── HEADER ── */
+  header {
+    background: var(--ink);
+    color: var(--paper);
+    padding: 56px 60px 48px;
+    position: relative;
+    overflow: hidden;
+  }
+  header::before {
+    content: '';
+    position: absolute;
+    top: -40px; right: -60px;
+    width: 320px; height: 320px;
+    border-radius: 50%;
+    border: 60px solid rgba(192,57,43,0.18);
+  }
+  header::after {
+    content: '';
+    position: absolute;
+    bottom: -20px; left: 240px;
+    width: 180px; height: 180px;
+    border-radius: 50%;
+    border: 40px solid rgba(230,126,34,0.12);
+  }
+  .header-eyebrow {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 14px;
+  }
+  header h1 {
+    font-family: 'Syne', sans-serif;
+    font-size: clamp(32px, 5vw, 56px);
+    font-weight: 800;
+    line-height: 1.05;
+    letter-spacing: -1.5px;
+    max-width: 680px;
+  }
+  header h1 span { color: var(--accent2); }
+  .header-sub {
+    margin-top: 18px;
+    font-size: 14px;
+    color: #a8a09a;
+    font-family: 'Lora', serif;
+    font-style: italic;
+    max-width: 520px;
+  }
+
+  /* ── NAV PILLS ── */
+  .toc {
+    background: var(--paper2);
+    border-bottom: 1px solid var(--border);
+    padding: 18px 60px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+  .toc a {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: var(--muted);
+    text-decoration: none;
+    padding: 5px 12px;
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    transition: all 0.15s;
+  }
+  .toc a:hover { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+
+  /* ── MAIN LAYOUT ── */
+  main { max-width: 900px; margin: 0 auto; padding: 0 40px; }
+
+  /* ── SECTION BLOCK ── */
+  section {
+    margin-top: 64px;
+    padding-bottom: 48px;
+    border-bottom: 1px solid var(--border);
+  }
+  section:last-of-type { border-bottom: none; }
+
+  .section-label {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 4px;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 8px;
+    display: block;
+  }
+  section h2 {
+    font-family: 'Syne', sans-serif;
+    font-size: clamp(22px, 3vw, 30px);
+    font-weight: 700;
+    letter-spacing: -0.5px;
+    line-height: 1.15;
+    color: var(--ink);
+    margin-bottom: 20px;
+  }
+  section > p {
+    color: #3a3530;
+    max-width: 720px;
+    margin-bottom: 20px;
+  }
+
+  /* ── CALLOUT BOXES ── */
+  .callout {
+    border-left: 4px solid var(--accent);
+    background: #fdf5f4;
+    padding: 16px 20px;
+    border-radius: 0 6px 6px 0;
+    margin: 20px 0;
+    font-size: 14px;
+  }
+  .callout.warn {
+    border-color: var(--accent2);
+    background: var(--warn-bg);
+    color: var(--warn);
+  }
+  .callout.good {
+    border-color: #27ae60;
+    background: var(--green-bg);
+    color: var(--green);
+  }
+  .callout strong {
+    font-family: 'Syne', sans-serif;
+    font-size: 12px;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    display: block;
+    margin-bottom: 6px;
+  }
+
+  /* ── CARDS GRID ── */
+  .card-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 16px;
+    margin-top: 24px;
+  }
+  .card {
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 20px;
+    position: relative;
+  }
+  .card-num {
+    font-family: 'Syne', sans-serif;
+    font-size: 36px;
+    font-weight: 800;
+    color: #e8e2d8;
+    position: absolute;
+    top: 12px; right: 16px;
+    line-height: 1;
+  }
+  .card h3 {
+    font-family: 'Syne', sans-serif;
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--ink);
+    margin-bottom: 8px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+  .card p {
+    font-size: 13px;
+    color: var(--muted);
+    line-height: 1.6;
+  }
+
+  /* ── CHECKLIST ── */
+  .checklist {
+    list-style: none;
+    margin: 20px 0;
+  }
+  .checklist li {
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+    padding: 10px 0;
+    border-bottom: 1px dashed var(--border);
+    font-size: 14px;
+  }
+  .checklist li:last-child { border-bottom: none; }
+  .checklist li::before {
+    content: '□';
+    font-size: 16px;
+    color: var(--border);
+    flex-shrink: 0;
+    margin-top: 1px;
+  }
+  .checklist li b {
+    color: var(--ink);
+    font-family: 'Syne', sans-serif;
+    font-size: 13px;
+    font-weight: 600;
+  }
+
+  /* ── REQUIREMENT TABLE ── */
+  .req-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 20px;
+    font-size: 13.5px;
+  }
+  .req-table th {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    background: var(--ink);
+    color: var(--paper);
+    padding: 10px 14px;
+    text-align: left;
+  }
+  .req-table td {
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--border);
+    vertical-align: top;
+  }
+  .req-table tr:nth-child(even) td { background: var(--paper2); }
+  .tag {
+    display: inline-block;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    padding: 2px 8px;
+    border-radius: 3px;
+    background: var(--tag-bg);
+    color: var(--tag-fg);
+    letter-spacing: 1px;
+  }
+  .tag.red { background: var(--accent); }
+  .tag.orange { background: var(--accent2); color: #fff; }
+  .tag.green { background: #27ae60; }
+
+  /* ── FLOW STEPS ── */
+  .flow {
+    counter-reset: flow;
+    margin: 24px 0;
+  }
+  .flow-item {
+    counter-increment: flow;
+    display: flex;
+    gap: 18px;
+    margin-bottom: 16px;
+    align-items: flex-start;
+  }
+  .flow-num {
+    font-family: 'Syne', sans-serif;
+    font-size: 11px;
+    font-weight: 800;
+    background: var(--ink);
+    color: var(--paper);
+    width: 28px; height: 28px;
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0;
+    margin-top: 2px;
+  }
+  .flow-content h4 {
+    font-family: 'Syne', sans-serif;
+    font-size: 14px;
+    font-weight: 700;
+    margin-bottom: 4px;
+  }
+  .flow-content p {
+    font-size: 13px;
+    color: var(--muted);
+  }
+
+  /* ── NITIN SECTION ── */
+  .nitin-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 14px;
+    margin-top: 24px;
+  }
+  .nitin-card {
+    background: var(--ink);
+    color: var(--paper);
+    border-radius: 8px;
+    padding: 20px;
+    position: relative;
+    overflow: hidden;
+  }
+  .nitin-card::before {
+    content: '';
+    position: absolute;
+    top: -20px; right: -20px;
+    width: 80px; height: 80px;
+    border-radius: 50%;
+    background: rgba(192,57,43,0.2);
+  }
+  .nitin-card h4 {
+    font-family: 'Syne', sans-serif;
+    font-size: 13px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: var(--accent2);
+    margin-bottom: 8px;
+  }
+  .nitin-card p {
+    font-size: 13px;
+    color: #c9c2b5;
+    line-height: 1.6;
+  }
+  .nitin-card .rule {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    color: #f5f0e8;
+    margin-top: 8px;
+    padding: 6px 10px;
+    background: rgba(255,255,255,0.07);
+    border-radius: 4px;
+    border-left: 3px solid var(--accent);
+  }
+
+  /* ── QUESTIONS BLOCK ── */
+  .questions {
+    list-style: none;
+    counter-reset: q;
+    margin: 20px 0;
+  }
+  .questions li {
+    counter-increment: q;
+    display: flex;
+    gap: 14px;
+    padding: 12px 0;
+    border-bottom: 1px dashed var(--border);
+    font-size: 14px;
+    align-items: flex-start;
+  }
+  .questions li::before {
+    content: "Q" counter(q);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    background: var(--accent);
+    color: #fff;
+    padding: 3px 7px;
+    border-radius: 3px;
+    flex-shrink: 0;
+    margin-top: 2px;
+  }
+
+  /* ── DOC CARDS ── */
+  .doc-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 12px;
+    margin-top: 20px;
+  }
+  .doc-card {
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 16px;
+    background: #fff;
+  }
+  .doc-card .doc-icon {
+    font-size: 22px;
+    margin-bottom: 8px;
+  }
+  .doc-card h4 {
+    font-family: 'Syne', sans-serif;
+    font-size: 13px;
+    font-weight: 700;
+    margin-bottom: 6px;
+    color: var(--ink);
+  }
+  .doc-card p {
+    font-size: 12px;
+    color: var(--muted);
+    line-height: 1.55;
+  }
+
+  /* ── REQUIREMENT FORMAT ── */
+  .req-format {
+    background: var(--ink);
+    color: #a8e6cf;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 13px;
+    padding: 20px 24px;
+    border-radius: 8px;
+    margin: 20px 0;
+    line-height: 1.9;
+  }
+  .req-format .label { color: var(--accent2); }
+
+  /* ── TEMPLATE SECTION ── */
+  .template-block {
+    background: #fff;
+    border: 2px solid var(--ink);
+    border-radius: 8px;
+    padding: 28px;
+    margin-top: 20px;
+  }
+  .template-block h4 {
+    font-family: 'Syne', sans-serif;
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--accent);
+    margin-bottom: 16px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+  }
+  .template-row {
+    display: flex;
+    gap: 12px;
+    margin-bottom: 10px;
+    align-items: flex-start;
+    font-size: 13.5px;
+  }
+  .template-row .t-key {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    background: var(--paper2);
+    border: 1px solid var(--border);
+    padding: 3px 10px;
+    border-radius: 3px;
+    white-space: nowrap;
+    flex-shrink: 0;
+    color: var(--ink);
+    min-width: 140px;
+    text-align: center;
+  }
+  .template-row .t-val {
+    color: var(--muted);
+    line-height: 1.5;
+  }
+
+  /* ── LAYER TRANSLATION ── */
+  .layer-box {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    margin: 20px 0;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow: hidden;
+  }
+  .layer {
+    padding: 16px 20px;
+    position: relative;
+  }
+  .layer:not(:last-child)::after {
+    content: '↓';
+    position: absolute;
+    bottom: -12px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 18px;
+    color: var(--muted);
+    z-index: 2;
+    background: var(--paper);
+    padding: 0 6px;
+  }
+  .layer:nth-child(1) { background: #1a1a1a; color: #f5f0e8; }
+  .layer:nth-child(2) { background: #2e2420; color: #f0e8e0; }
+  .layer:nth-child(3) { background: #1a2e25; color: #e0f0e8; }
+  .layer .l-label {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    margin-bottom: 6px;
+    opacity: 0.6;
+  }
+  .layer p { font-size: 13.5px; line-height: 1.6; }
+
+  /* ── FOOTER ── */
+  footer {
+    text-align: center;
+    padding: 32px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    color: var(--muted);
+    letter-spacing: 1px;
+  }
+
+  @media (max-width: 640px) {
+    header { padding: 36px 24px 32px; }
+    .toc { padding: 12px 20px; }
+    main { padding: 0 20px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-eyebrow">// Vishnu's Engineering Bible v1.0</div>
+  <h1>Project <span>Playbook</span><br/>& Discovery Guide</h1>
+  <p class="header-sub">Treat every project like a business problem first and a build task second. This doc is your reference before you write a single line of code.</p>
+</header>
+
+<nav class="toc">
+  <a href="#mindset">Mindset</a>
+  <a href="#discovery">Discovery</a>
+  <a href="#scope">Scope</a>
+  <a href="#translate">Translate</a>
+  <a href="#documents">Documents</a>
+  <a href="#requirements">Requirements</a>
+  <a href="#execution">Execution</a>
+  <a href="#kill-questions">Kill Questions</a>
+  <a href="#nitin">Nitin's Rules</a>
+  <a href="#template">Template</a>
+</nav>
+
+<main>
+
+  <!-- MINDSET -->
+  <section id="mindset">
+    <span class="section-label">// 00 — Foundation</span>
+    <h2>The Core Mindset Shift</h2>
+    <p>The biggest mistake is jumping into code because "the client said website" or "we need an app." That's how you build the <em>wrong thing faster.</em></p>
+
+    <div class="callout">
+      <strong>🔑 The Real Question</strong>
+      What <em>outcome</em> is this project supposed to produce? Not features. <strong>Outcome.</strong><br/>
+      More leads? Faster ops? Self-service? Lower support load? Better reporting? Sales conversion? Compliance?<br/>
+      If you don't know the outcome — every feature request becomes a random walk.
+    </div>
+
+    <div class="card-grid">
+      <div class="card">
+        <div class="card-num">01</div>
+        <h3>Problem First</h3>
+        <p>What is broken today? What manual workaround exists? What pain are you actually solving?</p>
+      </div>
+      <div class="card">
+        <div class="card-num">02</div>
+        <h3>Users Not Clients</h3>
+        <p>The person paying is not always the person using. Know both. Their needs often conflict.</p>
+      </div>
+      <div class="card">
+        <div class="card-num">03</div>
+        <h3>Scope = Safety</h3>
+        <p>A project without scope is a slow-motion disaster with nice fonts. Define IN, OUT, and NOT NOW.</p>
+      </div>
+      <div class="card">
+        <div class="card-num">04</div>
+        <h3>Structure Before Screens</h3>
+        <p>User flows, data model, permissions, edge cases — before Figma. Happy path ≠ real path.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- DISCOVERY -->
+  <section id="discovery">
+    <span class="section-label">// 01 — Discovery Phase</span>
+    <h2>Who, What, Why — Before Anything Else</h2>
+    <p>These are the people you must identify before a single requirement is written:</p>
+
+    <table class="req-table">
+      <thead>
+        <tr>
+          <th>Role</th>
+          <th>Who They Are</th>
+          <th>What You Need From Them</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><span class="tag red">Sponsor</span></td>
+          <td>Pays for it or owns the outcome</td>
+          <td>Business goal, budget, timeline, definition of success</td>
+        </tr>
+        <tr>
+          <td><span class="tag orange">Decision Maker</span></td>
+          <td>The <em>actual</em> one, not the loudest</td>
+          <td>Final approval on scope, priority, and go-live</td>
+        </tr>
+        <tr>
+          <td><span class="tag">User</span></td>
+          <td>Actually uses the system daily</td>
+          <td>Real workflows, pain points, what they need fast</td>
+        </tr>
+        <tr>
+          <td><span class="tag green">Maintainer</span></td>
+          <td>Owns it after launch</td>
+          <td>Tech constraints, hosting, update cadence expectations</td>
+        </tr>
+        <tr>
+          <td><span class="tag">Resister</span></td>
+          <td>Workflow disrupted by this</td>
+          <td>What will they push back on? Involve early or they'll resist later.</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div class="callout warn">
+      <strong>⚠️ Hidden Requirements Live Here</strong>
+      Capture current state: what exists today, what is broken, what manual workaround is in place, and what systems this must connect to. This is where surprises hide.
+    </div>
+  </section>
+
+  <!-- SCOPE -->
+  <section id="scope">
+    <span class="section-label">// 02 — Scope Definition</span>
+    <h2>In. Out. Not Now.</h2>
+    <p>Scope is not a luxury. It is the only thing preventing "just one more thing" from eating your timeline. Every project must have three buckets defined before work starts:</p>
+
+    <div class="card-grid">
+      <div class="card">
+        <h3>✅ In Scope</h3>
+        <p>Explicitly what will be built and delivered in this project. Named features. Named modules. Specific flows.</p>
+      </div>
+      <div class="card">
+        <h3>❌ Out of Scope</h3>
+        <p>Explicitly what will NOT be built. Write it down. If it's not written, it's assumed to be included.</p>
+      </div>
+      <div class="card">
+        <h3>🔜 Not Now</h3>
+        <p>Valid ideas deferred to a later phase. Keeps the current build clean without dismissing good requests.</p>
+      </div>
+    </div>
+
+    <div class="callout warn">
+      <strong>⚠️ Change Control Rule</strong>
+      Every project changes. The question is whether change is managed or chaotic. Track every change request with: what changed, why, impact on timeline, and who approved it. If someone says "small change" — that means "hidden schedule risk until proven otherwise."
+    </div>
+  </section>
+
+  <!-- TRANSLATE -->
+  <section id="translate">
+    <span class="section-label">// 03 — Language Translation</span>
+    <h2>Business → Product → Technical</h2>
+    <p>Do not skip the middle layer. That's where bad assumptions are exposed and where most projects go wrong.</p>
+
+    <div class="layer-box">
+      <div class="layer">
+        <div class="l-label">Business Language</div>
+        <p>"We need users to track attendance."</p>
+      </div>
+      <div class="layer">
+        <div class="l-label">Product Language</div>
+        <p>Users can mark attendance. Managers can review records. Audit logs are stored. Reports can be exported by date range and department.</p>
+      </div>
+      <div class="layer">
+        <div class="l-label">Technical Language</div>
+        <p>Entities: User, Attendance, Department, AuditLog. Roles: Staff, Manager, Admin. APIs: POST /attendance/mark, GET /attendance/report. Validations: server-side timestamp, no backdating without permission. Export: CSV/PDF.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- DOCUMENTS -->
+  <section id="documents">
+    <span class="section-label">// 04 — Project Documents</span>
+    <h2>The Document Skeleton of Project Control</h2>
+    <p>These are not optional. Each one prevents a specific category of failure.</p>
+
+    <div class="doc-grid">
+      <div class="doc-card">
+        <div class="doc-icon">📌</div>
+        <h4>Problem Statement</h4>
+        <p>One paragraph. What problem exists and why the project is being done. If you can't write this, don't start.</p>
+      </div>
+      <div class="doc-card">
+        <div class="doc-icon">📋</div>
+        <h4>Requirements Doc</h4>
+        <p>Functional = what it must do. Non-functional = how it must behave (speed, security, scale, audit, legal).</p>
+      </div>
+      <div class="doc-card">
+        <div class="doc-icon">📄</div>
+        <h4>Scope / SOW</h4>
+        <p>Deliverables, exclusions, assumptions, acceptance criteria. This is what you get paid against.</p>
+      </div>
+      <div class="doc-card">
+        <div class="doc-icon">🧑‍💻</div>
+        <h4>User Stories</h4>
+        <p>As a [user], I want [action], so that [outcome]. Behavior from the user's perspective, not yours.</p>
+      </div>
+      <div class="doc-card">
+        <div class="doc-icon">🖼️</div>
+        <h4>Wireframes / Lo-Fi</h4>
+        <p>Don't wait for final UI to discover workflow issues. Structure first, pixels later.</p>
+      </div>
+      <div class="doc-card">
+        <div class="doc-icon">🗄️</div>
+        <h4>Data Model / ERD</h4>
+        <p>Every real project has data that matters. Design entities, relationships, and constraints early.</p>
+      </div>
+      <div class="doc-card">
+        <div class="doc-icon">🔌</div>
+        <h4>API Contract</h4>
+        <p>Endpoints, payloads, auth, error codes, status. Define before implementation or it becomes folklore.</p>
+      </div>
+      <div class="doc-card">
+        <div class="doc-icon">🏗️</div>
+        <h4>Technical Design Doc</h4>
+        <p>Architecture, stack, integrations, deployment, security, logging, backups, failure handling.</p>
+      </div>
+      <div class="doc-card">
+        <div class="doc-icon">🧪</div>
+        <h4>Test Plan</h4>
+        <p>Not "we will test it." What is tested, by whom, at what level, with pass/fail criteria defined.</p>
+      </div>
+      <div class="doc-card">
+        <div class="doc-icon">✅</div>
+        <h4>Acceptance Checklist</h4>
+        <p>The line between "done" and "almost done." If it's not on the checklist, it can be disputed.</p>
+      </div>
+      <div class="doc-card">
+        <div class="doc-icon">🚀</div>
+        <h4>Release Plan</h4>
+        <p>How it goes live, rollback strategy, and post-release monitoring. Surprises at go-live are expensive.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- REQUIREMENTS -->
+  <section id="requirements">
+    <span class="section-label">// 05 — Writing Requirements</span>
+    <h2>Every Requirement Answers 4 Things</h2>
+
+    <div class="req-format">
+      <span class="label">WHO</span> needs it → <span class="label">WHY</span> they need it → <span class="label">WHAT</span> exactly must happen → <span class="label">HOW</span> you will know it worked
+    </div>
+
+    <p>Example:</p>
+    <table class="req-table">
+      <thead>
+        <tr><th>Who</th><th>Why</th><th>What</th><th>Done When</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Field Manager</td>
+          <td>To verify technicians are on-site, not remote</td>
+          <td>Technician must log attendance with GPS coords within 100m of job location</td>
+          <td>Lat/lng stored, timestamp is server-side, manager can see attendance map</td>
+        </tr>
+        <tr>
+          <td>Finance Admin</td>
+          <td>To run monthly payroll without manual collation</td>
+          <td>System exports attendance report as CSV filtered by month, department, employee</td>
+          <td>Export runs under 3 seconds for 10,000 rows, file downloads correctly</td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+
+  <!-- EXECUTION -->
+  <section id="execution">
+    <span class="section-label">// 06 — Delivery Framework</span>
+    <h2>Build in Thin Slices, Not Big Silos</h2>
+    <p>Don't plan by "frontend, backend, deployment" as separate phases. Plan by user value. Build the smallest end-to-end usable flow first, then expand.</p>
+
+    <div class="flow">
+      <div class="flow-item">
+        <div class="flow-num">1</div>
+        <div class="flow-content">
+          <h4>Understand the Goal</h4>
+          <p>Write the problem statement. Know the outcome before anything else.</p>
+        </div>
+      </div>
+      <div class="flow-item">
+        <div class="flow-num">2</div>
+        <div class="flow-content">
+          <h4>Identify Stakeholders</h4>
+          <p>Sponsor, decision maker, end users, maintainer, and the person whose workflow you're disrupting.</p>
+        </div>
+      </div>
+      <div class="flow-item">
+        <div class="flow-num">3</div>
+        <div class="flow-content">
+          <h4>Capture Current Process</h4>
+          <p>What exists today? What's broken? What manual workaround is in place? What systems must connect?</p>
+        </div>
+      </div>
+      <div class="flow-item">
+        <div class="flow-num">4</div>
+        <div class="flow-content">
+          <h4>Define Scope and Exclusions</h4>
+          <p>Write what's in, what's out, what's not now. Get it signed off or confirmed in writing.</p>
+        </div>
+      </div>
+      <div class="flow-item">
+        <div class="flow-num">5</div>
+        <div class="flow-content">
+          <h4>Write Requirements</h4>
+          <p>Who / Why / What / Done When. Both functional and non-functional.</p>
+        </div>
+      </div>
+      <div class="flow-item">
+        <div class="flow-num">6</div>
+        <div class="flow-content">
+          <h4>Map Workflows and Edge Cases</h4>
+          <p>Happy path is the easy part. Design error states, permission boundaries, and failure flows.</p>
+        </div>
+      </div>
+      <div class="flow-item">
+        <div class="flow-num">7</div>
+        <div class="flow-content">
+          <h4>Design Data and Architecture</h4>
+          <p>ERD, API contract, tech stack decision, module boundaries, security model.</p>
+        </div>
+      </div>
+      <div class="flow-item">
+        <div class="flow-num">8</div>
+        <div class="flow-content">
+          <h4>Estimate Effort and Risks</h4>
+          <p>Per feature. Per module. Flag risks early. No open-ended timelines.</p>
+        </div>
+      </div>
+      <div class="flow-item">
+        <div class="flow-num">9</div>
+        <div class="flow-content">
+          <h4>Break into Phases / Milestones</h4>
+          <p>Each milestone = something usable. Not a layer. A working slice.</p>
+        </div>
+      </div>
+      <div class="flow-item">
+        <div class="flow-num">10</div>
+        <div class="flow-content">
+          <h4>Build the First Valuable Slice</h4>
+          <p>A working small thing is worth more than a half-finished large thing.</p>
+        </div>
+      </div>
+      <div class="flow-item">
+        <div class="flow-num">11</div>
+        <div class="flow-content">
+          <h4>Test Against Acceptance Criteria</h4>
+          <p>Pre-agreed. Not vibes. If it passes the checklist, it's done.</p>
+        </div>
+      </div>
+      <div class="flow-item">
+        <div class="flow-num">12</div>
+        <div class="flow-content">
+          <h4>Launch Carefully</h4>
+          <p>Staged rollout. Rollback plan ready. Monitor first 48 hours closely.</p>
+        </div>
+      </div>
+      <div class="flow-item">
+        <div class="flow-num">13</div>
+        <div class="flow-content">
+          <h4>Monitor, Fix, Iterate</h4>
+          <p>Real usage breaks assumptions. Log, observe, respond. Don't disappear after go-live.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- KILL QUESTIONS -->
+  <section id="kill-questions">
+    <span class="section-label">// 07 — Pre-Build Kill List</span>
+    <h2>The 14 Questions That Could Break This Project</h2>
+    <p>Write these down before building. Answer them early. That is how you avoid expensive stupidity. The biggest failures are never technical — they're unclear ownership, silent assumptions, and moving targets.</p>
+
+    <ul class="questions">
+      <li>Who is the <strong>actual</strong> decision maker — not the loudest, the real one?</li>
+      <li>Who can change scope, and what's the approval process?</li>
+      <li>What happens when requirements conflict between stakeholders?</li>
+      <li>What is the <strong>exact definition of done</strong> for this project?</li>
+      <li>What happens if a third-party API or service fails at runtime?</li>
+      <li>What is the fallback if a feature cannot be built on time?</li>
+      <li>What data is sensitive? PII, financial, legal, medical?</li>
+      <li>What legal, compliance, or audit requirements apply?</li>
+      <li>What is the performance target? Concurrent users? Response time?</li>
+      <li>What devices, browsers, and screen sizes must be supported?</li>
+      <li>Who will maintain this after launch and with what skills?</li>
+      <li>What is the support expectation after go-live — and for how long?</li>
+      <li>What is the rollback path if the release fails?</li>
+      <li><strong>What is the biggest non-technical thing that could make this fail even if the code is perfect?</strong></li>
+    </ul>
+
+    <div class="callout good">
+      <strong>✓ Good Habit</strong>
+      Before building anything — write down your top 10 questions that could break the project later. Then answer them early. That is how you stop expensive surprises.
+    </div>
+  </section>
+
+  <!-- NITIN'S RULES -->
+  <section id="nitin">
+    <span class="section-label">// 08 — Field-Tested Rules</span>
+    <h2>Nitin's Rules — Learn These by Heart</h2>
+    <p>Direct learnings from real project work. These are not theory. These are things that have caused actual pain.</p>
+
+    <div class="nitin-grid">
+
+      <div class="nitin-card">
+        <h4>Query Performance</h4>
+        <p>If a query is slow, don't fix it by making the user wait. Optimize, cache, or redesign. Slow queries compound into dead systems.</p>
+        <div class="rule">If slow → fix the query, not the user's patience</div>
+      </div>
+
+      <div class="nitin-card">
+        <h4>Always Use Server Time</h4>
+        <p>Never trust the client's clock for validation, storing, or updating data. Clients lie. Timezones differ. Server time is the single source of truth.</p>
+        <div class="rule">timestamp = server time, always</div>
+      </div>
+
+      <div class="nitin-card">
+        <h4>IDs Over Names</h4>
+        <p>Store IDs, not names. Names change. People rename things. IDs are immutable. If you need fast lookups, create a child/join table — don't denormalize with names.</p>
+        <div class="rule">Store id, not "Vishnu" → JOIN it</div>
+      </div>
+
+      <div class="nitin-card">
+        <h4>Module Boundaries</h4>
+        <p>A module must not reach beyond its defined boundary. If it needs data from another module, define a clean interface. No direct cross-module DB queries.</p>
+        <div class="rule">Module A doesn't know Module B's internals</div>
+      </div>
+
+      <div class="nitin-card">
+        <h4>Never Assume — Get It in Writing</h4>
+        <p>Don't assume requirements. Get them from the POC. Get confirmation in writing — even a chat message screenshot counts. Assumptions are future bugs.</p>
+        <div class="rule">Assumed = unconfirmed = your fault later</div>
+      </div>
+
+      <div class="nitin-card">
+        <h4>Close Every Open Loop</h4>
+        <p>Never leave anything open-ended. Set a deadline for every response. Get an estimate when you'll hear back. Send a reminder once the timeline passes. No silent gaps.</p>
+        <div class="rule">No deadline = no accountability</div>
+      </div>
+
+      <div class="nitin-card">
+        <h4>Git Branching Strategy</h4>
+        <p>main → UAT → sub-branches per feature. Sub-branches merge into UAT first. UAT merges into main only after sign-off. Never work directly on main.</p>
+        <div class="rule">main ← uat ← feature-branch</div>
+      </div>
+
+      <div class="nitin-card">
+        <h4>Build to Objectives, Not Opinion</h4>
+        <p>Your job is to build what the system needs to achieve its objectives. Not what you think looks good, not what the user thinks they want unless it's a confirmed requirement.</p>
+        <div class="rule">Objectives first. Opinions later.</div>
+      </div>
+
+      <div class="nitin-card">
+        <h4>Information, Not Raw Data</h4>
+        <p>Never dump raw database rows at users. Format, calculate, summarize, and present information. Raw data is a developer's view. Users need answers, not records.</p>
+        <div class="rule">Show insight, not SELECT *</div>
+      </div>
+
+      <div class="nitin-card">
+        <h4>Fortnightly Cadence</h4>
+        <p>Fortnightly = every 2 weeks. Use this as a default progress check-in cycle. Not daily standups (unnecessary overhead), not monthly (too slow to catch drift).</p>
+        <div class="rule">Fortnight = 2 weeks</div>
+      </div>
+
+      <div class="nitin-card">
+        <h4>Save Question Templates</h4>
+        <p>Save copies of questions, forms, and repeatable data entry templates. Don't link them directly to an ID — keep them reusable so new entries can be created from the same template.</p>
+        <div class="rule">Template → new entry, not ID-locked</div>
+      </div>
+
+      <div class="nitin-card">
+        <h4>Always Get Approval</h4>
+        <p>It's not your authority to decide what to build or not build. Always get confirmation. Always get approval. Document it. Cover yourself and the project.</p>
+        <div class="rule">No approval = no authority to build it</div>
+      </div>
+
+      <div class="nitin-card">
+        <h4>Lean API & DB Design</h4>
+        <p>Don't add tables or endpoints that aren't required. Every unnecessary table is future maintenance debt. Every unnecessary API is a surface for bugs. Build only what's needed.</p>
+        <div class="rule">If it's not in requirements, don't build it</div>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- TEMPLATE -->
+  <section id="template">
+    <span class="section-label">// 09 — Starter Template</span>
+    <h2>Project Discovery Starter Template</h2>
+    <p>Use this heading structure for every new project. Fill this before writing code. Print it. Share it. Get sign-off on it.</p>
+
+    <div class="template-block">
+      <h4>📋 Project Discovery Document</h4>
+
+      <div class="template-row">
+        <div class="t-key">Objective</div>
+        <div class="t-val">What outcome must this project produce? What changes in the business when this is done?</div>
+      </div>
+      <div class="template-row">
+        <div class="t-key">Users</div>
+        <div class="t-val">Who uses it? Who benefits? Who approves? Who maintains it? Who might resist?</div>
+      </div>
+      <div class="template-row">
+        <div class="t-key">Current State</div>
+        <div class="t-val">What exists today? What is broken? What manual process is being replaced?</div>
+      </div>
+      <div class="template-row">
+        <div class="t-key">Scope (IN)</div>
+        <div class="t-val">Explicitly named features and modules that will be built in this phase.</div>
+      </div>
+      <div class="template-row">
+        <div class="t-key">Exclusions (OUT)</div>
+        <div class="t-val">What will NOT be built. Written down. Agreed upon.</div>
+      </div>
+      <div class="template-row">
+        <div class="t-key">Workflows</div>
+        <div class="t-val">Step-by-step flows for each user type. Include error states and edge cases — not just happy path.</div>
+      </div>
+      <div class="template-row">
+        <div class="t-key">Data Model</div>
+        <div class="t-val">Entities, relationships, key fields, constraints, IDs only (no name fields for FK).</div>
+      </div>
+      <div class="template-row">
+        <div class="t-key">Integrations</div>
+        <div class="t-val">Third-party APIs, internal systems, what data flows where and in which direction.</div>
+      </div>
+      <div class="template-row">
+        <div class="t-key">Security</div>
+        <div class="t-val">Auth method, role/permission model, sensitive data handling, audit log requirements.</div>
+      </div>
+      <div class="template-row">
+        <div class="t-key">Non-Functional Reqs</div>
+        <div class="t-val">Performance targets, browser/device support, availability, legal/compliance, accessibility.</div>
+      </div>
+      <div class="template-row">
+        <div class="t-key">Timeline</div>
+        <div class="t-val">Milestones with dates. Each milestone = a usable slice, not a layer. No open-ended timelines.</div>
+      </div>
+      <div class="template-row">
+        <div class="t-key">Risks</div>
+        <div class="t-val">Top 5–10 things that could break this project. Technical and non-technical. With mitigation plan.</div>
+      </div>
+      <div class="template-row">
+        <div class="t-key">Acceptance Criteria</div>
+        <div class="t-val">What must be true for each feature to be "done"? Pre-agreed, not negotiated at delivery.</div>
+      </div>
+      <div class="template-row">
+        <div class="t-key">Handoff</div>
+        <div class="t-val">Who gets what at the end? Docs, repo access, credentials, training, support window?</div>
+      </div>
+      <div class="template-row">
+        <div class="t-key">Decision Log</div>
+        <div class="t-val">Every major decision with date, options considered, and who approved. No silent assumptions.</div>
+      </div>
+    </div>
+
+    <div class="callout good" style="margin-top: 28px;">
+      <strong>✓ Remember</strong>
+      A good project handler thinks in risks, dependencies, and decision points. Screens are the visible part. The real project is underneath.
+    </div>
+  </section>
+
+</main>
+
+<footer>
+  Vishnu's Engineering Playbook — v1.0 — Built to survive real projects, not just explain them.
+</footer>
+
+</body>
+</html>

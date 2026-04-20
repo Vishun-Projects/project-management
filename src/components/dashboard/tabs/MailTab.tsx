@@ -30,6 +30,7 @@ import {
   ArchiveX
 } from "lucide-react";
 import { format, formatDistanceToNow } from "date-fns";
+import { cn } from "@/lib/utils";
 import { 
   fetchGraphMessagesPage, 
   fetchEmailAttachments, 
@@ -71,17 +72,33 @@ const MailTab = ({ emails, totalEmails, nextLink, onLoadMore, userEmail }: Props
   const [currentAttachments, setCurrentAttachments] = useState<EmailAttachment[]>([]);
   const [searchResults, setSearchResults] = useState<Email[]>([]);
   const [searchNextLink, setSearchNextLink] = useState<string | undefined>(undefined);
+  const [isMobile, setIsMobile] = useState(false);
+  const [mobileView, setMobileView] = useState<"list" | "detail">("list");
+
+  useEffect(() => {
+    const checkMobile = () => setIsMobile(window.innerWidth < 1024);
+    checkMobile();
+    window.addEventListener("resize", checkMobile);
+    return () => window.removeEventListener("resize", checkMobile);
+  }, []);
+
+  // Sync mobile view with selection
+  useEffect(() => {
+    if (isMobile && selectedEmail) {
+      setMobileView("detail");
+    }
+  }, [selectedEmail, isMobile]);
 
   const debouncedFilter = useDebounce(filter, 500);
 
-  // Automatically select the first email when the list arrives if none selected
-  // RESET selected email if the userEmail has changed to prevent mailbox mismatch errors
+  // Automatically select the first email when the list arrives if none selected (Desktop only)
   useEffect(() => {
-    setSelectedEmail(emails[0] || null);
-  }, [userEmail]);
+    if (!isMobile) {
+      setSelectedEmail(emails[0] || null);
+    }
+  }, [userEmail, isMobile]);
 
   useEffect(() => {
-    // Register global handler so the iframe script can trigger downloads in the parent context
     window.handleMailDownload = (url: string, name: string) => {
       downloadFile(url, name);
     };
@@ -91,10 +108,10 @@ const MailTab = ({ emails, totalEmails, nextLink, onLoadMore, userEmail }: Props
   }, []);
 
   useEffect(() => {
-    if (!selectedEmail && emails.length > 0) {
+    if (!isMobile && !selectedEmail && emails.length > 0) {
       setSelectedEmail(emails[0]);
     }
-  }, [emails, selectedEmail]);
+  }, [emails, selectedEmail, isMobile]);
 
   useEffect(() => {
     if (selectedEmail) {
@@ -120,7 +137,6 @@ const MailTab = ({ emails, totalEmails, nextLink, onLoadMore, userEmail }: Props
     if (!selectedEmail?.body?.content) return "";
     let content = selectedEmail.body.content;
 
-    // First replace inline images (cid:)
     currentAttachments.forEach((att) => {
       if (att.isInline && att.contentId && att.contentBytes) {
         const dataUrl = `data:${att.contentType};base64,${att.contentBytes}`;
@@ -129,16 +145,11 @@ const MailTab = ({ emails, totalEmails, nextLink, onLoadMore, userEmail }: Props
       }
     });
 
-    // SANITIZATION:
-    // 1. Remove iframes to prevent CSP/framing violations (SharePoint embeds)
-    // 2. Force all links to open in a new tab (_blank)
     const parser = new DOMParser();
     const doc = parser.parseFromString(content, "text/html");
     
-    // Remove iframes
     doc.querySelectorAll("iframe").forEach(el => el.remove());
     
-    // Force target="_blank" on links and tag files for interception
     doc.querySelectorAll("a").forEach(el => {
       const href = el.getAttribute("href") || "";
       const isSharePoint = href.includes("sharepoint.com");
@@ -156,7 +167,6 @@ const MailTab = ({ emails, totalEmails, nextLink, onLoadMore, userEmail }: Props
     return doc.body.innerHTML;
   }, [selectedEmail, currentAttachments]);
 
-  // Server-side search effect
   useEffect(() => {
     async function performSearch() {
       if (!debouncedFilter || debouncedFilter.length < 2) {
@@ -172,7 +182,6 @@ const MailTab = ({ emails, totalEmails, nextLink, onLoadMore, userEmail }: Props
         setSearchNextLink(searchLink);
       } catch (err) {
         console.error("Search failed:", err);
-        // Fallback to local filtering if search fails or we can't hit the API
       } finally {
         setIsSearching(false);
       }
@@ -180,11 +189,8 @@ const MailTab = ({ emails, totalEmails, nextLink, onLoadMore, userEmail }: Props
     performSearch();
   }, [debouncedFilter, userEmail]);
 
-  // Use search results if searching, otherwise use standard emails list + client-side unread filter
   const displayEmails = useMemo(() => {
     if (filter.length >= 2) return searchResults;
-    
-    // Fallback/Standard view: client-side filter for Unread tab
     if (activeTab === "unread") {
       return emails.filter(e => !e.isRead);
     }
@@ -192,291 +198,211 @@ const MailTab = ({ emails, totalEmails, nextLink, onLoadMore, userEmail }: Props
   }, [filter, searchResults, emails, activeTab]);
 
   const getSnippet = (content?: string) => {
-    if (!content) return "No preview available";
-    return content.replace(/<[^>]*>?/gm, "").substring(0, 120).trim() + "...";
+    if (!content) return "No preview";
+    return content.replace(/<[^>]*>?/gm, "").substring(0, 80).trim() + "...";
   };
 
   const getInitials = (name: string) => {
     return name.split(" ").map(n => n[0]).join("").toUpperCase().substring(0, 2);
   };
 
-  // Mock tags generator for UI fidelity
   const getTags = (email: Email) => {
     const tags = [];
     const subj = (email.subject || "").toLowerCase();
     if (subj.includes("meeting") || subj.includes("calendar")) tags.push({ label: "meeting", variant: "secondary" as const });
     if (subj.includes("work") || subj.includes("sprint") || subj.includes("project")) tags.push({ label: "work", variant: "default" as const });
-    if (subj.includes("urgent") || subj.includes("important") || subj.includes("budget")) tags.push({ label: "important", variant: "destructive" as const });
+    if (subj.includes("urgent") || subj.includes("important") || subj.includes("budget")) tags.push({ label: "urgent", variant: "destructive" as const });
     return tags;
   };
 
-  return (
-    <Card className="border-border shadow-lg bg-card overflow-hidden h-[800px]">
-      <ResizablePanelGroup direction="horizontal" className="h-full">
-        {/* Left Pane: Inbox List */}
-        <ResizablePanel defaultSize={35} minSize={30} maxSize={50} className="bg-card">
-          <div className="flex flex-col h-full border-r border-border/50">
-            <div className="p-4 space-y-4">
-              <div className="flex items-center justify-between">
-                <h2 className="text-xl font-bold tracking-tight">Inbox</h2>
-                <Tabs value={activeTab} onValueChange={setActiveTab} className="h-8">
-                  <TabsList className="bg-muted/50 p-0.5 h-8">
-                    <TabsTrigger value="all" className="text-xs h-7 px-3">All</TabsTrigger>
-                    <TabsTrigger value="unread" className="text-xs h-7 px-3">Unread</TabsTrigger>
-                  </TabsList>
-                </Tabs>
-              </div>
+  const MailList = (
+    <div className="flex flex-col h-full bg-card">
+      <div className="p-4 space-y-4">
+        <div className="flex items-center justify-between">
+          <h2 className="text-xl font-bold">Mail</h2>
+          <Tabs value={activeTab} onValueChange={setActiveTab} className="h-8">
+            <TabsList className="bg-muted/50 p-0.5 h-8">
+              <TabsTrigger value="all" className="text-xs h-7 px-3">All</TabsTrigger>
+              <TabsTrigger value="unread" className="text-xs h-7 px-3">Unread</TabsTrigger>
+            </TabsList>
+          </Tabs>
+        </div>
 
-              <div className="relative">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                <Input
-                  placeholder="Search"
-                  value={filter}
-                  onChange={(e) => setFilter(e.target.value)}
-                  className="pl-9 h-10 bg-muted/30 border-none focus-visible:ring-1 focus-visible:ring-primary/20"
-                />
-              </div>
-            </div>
+        <div className="relative">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+          <Input
+            placeholder="Search mail"
+            value={filter}
+            onChange={(e) => setFilter(e.target.value)}
+            className="pl-9 h-10 bg-muted/40 border-none"
+          />
+        </div>
+      </div>
 
-            <ScrollArea className="flex-1">
-              <div className="flex flex-col gap-1 p-2">
-                {isSearching && (
-                  <div className="flex items-center justify-center py-10 gap-2 opacity-50">
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                    <span className="text-[10px] font-black uppercase tracking-widest">Searching Entire Mailbox...</span>
-                  </div>
-                )}
-                {!isSearching && displayEmails.map((email, idx) => (
-                  <button
-                    key={`${email.id}-${idx}`}
-                    onClick={() => setSelectedEmail(email)}
-                    className={`flex flex-col items-start gap-2 rounded-lg border p-4 text-left text-sm transition-all hover:bg-muted/50 ${
-                      selectedEmail?.id === email.id ? "bg-muted border-primary/20 shadow-sm" : "border-transparent"
-                    }`}
-                  >
-                    <div className="flex w-full flex-col gap-1">
-                      <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-2">
-                          <span className="font-semibold">{email.from?.emailAddress?.name || "System"}</span>
-                          {email.hasAttachments && (
-                            <Paperclip className="h-3 w-3 text-muted-foreground/70" />
-                          )}
-                          {!email.isRead && (
-                            <span className="flex h-2 w-2 rounded-full bg-blue-600" />
-                          )}
-                        </div>
-                        <span className="text-[10px] text-muted-foreground">
-                          {(() => {
-                            try {
-                              if (!email.receivedDateTime) return "";
-                              const d = new Date(email.receivedDateTime);
-                              return isNaN(d.getTime()) ? "" : formatDistanceToNow(d, { addSuffix: true });
-                            } catch (e) {
-                              return "";
-                            }
-                          })()}
-                        </span>
-                      </div>
-                      <div className="text-xs font-medium">{email.subject}</div>
-                    </div>
-                    <div className="line-clamp-2 text-[11px] text-muted-foreground leading-relaxed">
-                      {getSnippet(email.body?.content)}
-                    </div>
-                    <div className="flex items-center gap-2 mt-1">
-                      {getTags(email).map((tag, idx) => (
-                        <Badge key={idx} variant={tag.variant} className="text-[9px] px-1.5 py-0 uppercase tracking-wider font-semibold">
-                          {tag.label}
-                        </Badge>
-                      ))}
-                    </div>
-                  </button>
-                ))}
-                {!isSearching && displayEmails.length === 0 && (
-                  <div className="flex flex-col items-center justify-center py-20 opacity-40 text-center">
-                    <MailIcon className="h-10 w-10 mb-2" />
-                    <p className="text-sm">Empty inbox</p>
-                  </div>
-                )}
-                {(filter.length >= 2 ? searchNextLink : nextLink) && (
-                   <Button 
-                    variant="ghost" 
-                    size="sm" 
-                    className="m-2 text-xs text-muted-foreground"
-                    onClick={async () => {
-                      setIsLoadingMore(true);
-                      try {
-                        const targetLink = filter.length >= 2 ? searchNextLink : nextLink;
-                        if (!targetLink) return;
-
-                        const { emails: newEmails, nextLink: newNextLink } = await fetchGraphMessagesPage(targetLink);
-                        
-                        if (filter.length >= 2) {
-                          setSearchResults(prev => [...prev, ...newEmails]);
-                          setSearchNextLink(newNextLink);
-                        } else {
-                          if (onLoadMore) onLoadMore(newEmails, newNextLink);
-                        }
-                      } catch (e) {
-                        toast.error("Failed to load more emails");
-                      } finally {
-                        setIsLoadingMore(false);
-                      }
-                    }}
-                  >
-                    {isLoadingMore ? <Loader2 className="h-3 w-3 animate-spin mr-2" /> : <ChevronRight className="h-3 w-3 mr-2" />}
-                    {filter.length >= 2 ? "Load more results" : "Load older messages"}
-                  </Button>
-                )}
-              </div>
-            </ScrollArea>
-          </div>
-        </ResizablePanel>
-
-        <ResizableHandle withHandle />
-
-        {/* Right Pane: Content Detail */}
-        <ResizablePanel defaultSize={65} className="bg-card">
-          {selectedEmail ? (
-            <div className="flex flex-col h-full bg-background/50">
-              {/* Toolbar */}
-              <div className="flex items-center p-2 border-b border-border/50 justify-between bg-card">
-                <div className="flex items-center gap-1">
-                  <Button variant="ghost" size="icon" className="h-8 w-8"><Archive className="h-4 w-4" /></Button>
-                  <Button variant="ghost" size="icon" className="h-8 w-8"><ArchiveX className="h-4 w-4" /></Button>
-                  <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive hover:text-destructive"><Trash2 className="h-4 w-4" /></Button>
-                  <Separator orientation="vertical" className="mx-1 h-6" />
-                  <Button variant="ghost" size="icon" className="h-8 w-8"><Clock className="h-4 w-4" /></Button>
-                </div>
-                <div className="flex items-center gap-1">
-                  <Button variant="ghost" size="icon" className="h-8 w-8"><Reply className="h-4 w-4" /></Button>
-                  <Button variant="ghost" size="icon" className="h-8 w-8"><ReplyAll className="h-4 w-4" /></Button>
-                  <Button variant="ghost" size="icon" className="h-8 w-8"><Forward className="h-4 w-4" /></Button>
-                  <Separator orientation="vertical" className="mx-1 h-6" />
-                  <Button variant="ghost" size="icon" className="h-8 w-8"><MoreVertical className="h-4 w-4" /></Button>
-                </div>
-              </div>
-
-              <ScrollArea className="flex-1">
-                <div className="flex flex-col p-6">
-                  {/* Message Header */}
-                  <div className="flex items-start justify-between">
-                    <div className="flex items-start gap-4">
-                      <Avatar className="h-10 w-10 border border-border">
-                        <AvatarImage src="" alt={selectedEmail.from?.emailAddress?.name} />
-                        <AvatarFallback className="bg-primary/10 text-primary text-xs font-bold">
-                          {getInitials(selectedEmail.from?.emailAddress?.name || "??")}
-                        </AvatarFallback>
-                      </Avatar>
-                      <div className="grid gap-1">
-                        <div className="font-semibold text-base">{selectedEmail.from?.emailAddress?.name}</div>
-                        <div className="text-xs text-foreground font-medium">{selectedEmail.subject}</div>
-                        <div className="text-[11px] text-muted-foreground">Reply-To: {selectedEmail.from?.emailAddress?.address}</div>
-                      </div>
-                    </div>
-                    <div className="text-[11px] text-muted-foreground whitespace-nowrap pt-1">
-                      {(() => {
-                        try {
-                          if (!selectedEmail.receivedDateTime) return "";
-                          const d = new Date(selectedEmail.receivedDateTime);
-                          return isNaN(d.getTime()) ? "" : format(d, "MMM dd, yyyy, h:mm:ss a");
-                        } catch (e) {
-                          return "";
-                        }
-                      })()}
-                    </div>
-                  </div>
-
-                  <Separator className="my-6" />
-
-                  {/* Message Content */}
-                  <div className="prose prose-sm dark:prose-invert max-w-none min-h-[400px]">
-                    {selectedEmail.body ? (
-                      <div className="w-full bg-white dark:bg-white rounded-lg p-1">
-                         <iframe 
-                          className="w-full h-[600px] border-none" 
-                          srcDoc={`
-                            <style>
-                              body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #333; line-height: 1.6; }
-                              img { max-width: 100%; height: auto; }
-                            </style>
-                            ${processedBody}
-                            <script>
-                              document.addEventListener('click', (e) => {
-                                const link = e.target.closest('a');
-                                if (link && link.getAttribute('data-mail-download') === 'true') {
-                                  e.preventDefault();
-                                  const url = link.getAttribute('href');
-                                  const name = link.getAttribute('data-filename');
-                                  if (window.parent && window.parent.handleMailDownload) {
-                                    window.parent.handleMailDownload(url, name);
-                                  }
-                                }
-                              }, true);
-                            </script>
-                          `}
-                          sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-downloads allow-scripts"
-                          title="Detailed Message Viewer"
-                        />
-                      </div>
-                    ) : (
-                      <p className="text-muted-foreground italic text-center py-10">No message body available.</p>
-                    )}
-                  </div>
-
-                  {/* Attachments */}
-                  {(loadingAttachments || currentAttachments.length > 0) && (
-                    <div className="mt-8 border-t border-border pt-4">
-                      <h4 className="flex items-center gap-2 text-xs font-semibold mb-4 text-muted-foreground uppercase tracking-wider">
-                        <Paperclip className="h-3.5 w-3.5" /> Attachments ({currentAttachments.length})
-                        {loadingAttachments && <Loader2 className="h-3 w-3 animate-spin" />}
-                      </h4>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        {currentAttachments.map((att) => (
-                          <div key={att.id} className="group flex items-center justify-between p-3 rounded-lg bg-muted/30 border border-border hover:border-primary/20 transition-all">
-                            <div className="flex flex-col min-w-0">
-                              <p className="text-sm font-medium truncate">{att.name}</p>
-                              <p className="text-[10px] text-muted-foreground">{formatFileSize(att.size)}</p>
-                            </div>
-                            <Button variant="ghost" size="sm" onClick={() => downloadAttachment(att)} className="h-8 w-8 p-0 opacity-0 group-hover:opacity-100 transition-opacity">
-                              <Download className="h-3.5 w-3.5" />
-                            </Button>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-                </div>
-              </ScrollArea>
-
-              {/* Reply Section Footer */}
-              <div className="p-4 border-t border-border/50 bg-card">
-                <div className="flex flex-col gap-4">
-                  <Textarea 
-                    placeholder={`Reply ${selectedEmail.from?.emailAddress?.name}...`} 
-                    className="min-h-[100px] bg-muted/20 border-border/50 resize-none focus-visible:ring-primary/20"
-                  />
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                       <Switch id="mute" className="h-4 w-7" />
-                       <Label htmlFor="mute" className="text-xs text-muted-foreground cursor-pointer">Mute this thread</Label>
-                    </div>
-                    <Button size="sm" className="px-6 font-semibold shadow-md active:scale-95 transition-transform" onClick={() => toast.success("Draft saved — backend integration pending")}>
-                      Send
-                    </Button>
-                  </div>
-                </div>
-              </div>
-            </div>
-          ) : (
-            <div className="flex flex-col items-center justify-center h-full text-muted-foreground opacity-30 gap-4">
-               <MailIcon className="h-16 w-16" strokeWidth={1} />
-               <p className="font-medium text-lg">Select an email to view</p>
+      <ScrollArea className="flex-1">
+        <div className="flex flex-col gap-1 p-2">
+          {isSearching && (
+            <div className="flex items-center justify-center py-10 gap-2 opacity-50">
+              <Loader2 className="h-4 w-4 animate-spin" />
+              <span className="text-xs font-medium">Searching...</span>
             </div>
           )}
-        </ResizablePanel>
-      </ResizablePanelGroup>
+          {!isSearching && displayEmails.map((email, idx) => (
+            <button
+              key={`${email.id}-${idx}`}
+              onClick={() => {
+                setSelectedEmail(email);
+                if (isMobile) setMobileView("detail");
+              }}
+              className={cn(
+                "flex flex-col items-start gap-2 rounded-xl border p-4 text-left transition-all",
+                selectedEmail?.id === email.id ? "bg-muted border-border" : "border-transparent hover:bg-muted/30"
+              )}
+            >
+              <div className="flex w-full flex-col gap-1">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <span className={cn("text-sm transition-all", !email.isRead ? "font-bold" : "font-medium")}>
+                      {email.from?.emailAddress?.name || "System"}
+                    </span>
+                    {email.hasAttachments && <Paperclip className="h-3 w-3 text-muted-foreground/50" />}
+                    {!email.isRead && <span className="h-2 w-2 rounded-full bg-primary" />}
+                  </div>
+                  <span className="text-[10px] text-muted-foreground whitespace-nowrap">
+                    {email.receivedDateTime ? formatDistanceToNow(new Date(email.receivedDateTime), { addSuffix: true }) : ""}
+                  </span>
+                </div>
+                <div className="text-xs font-semibold line-clamp-1">{email.subject}</div>
+              </div>
+              <div className="line-clamp-2 text-[11px] text-muted-foreground opacity-70">
+                {getSnippet(email.body?.content)}
+              </div>
+            </button>
+          ))}
+          {!isSearching && displayEmails.length === 0 && (
+            <div className="flex flex-col items-center justify-center py-20 opacity-30 text-center">
+              <MailIcon className="h-10 w-10 mb-2" />
+              <p className="text-sm font-medium">No messages</p>
+            </div>
+          )}
+        </div>
+      </ScrollArea>
+    </div>
+  );
+
+  const MailDetail = selectedEmail ? (
+    <div className="flex flex-col h-full bg-background/50">
+      {/* Detail Header / Toolbar */}
+      <div className="flex items-center p-2 border-b border-border/50 justify-between bg-card">
+        <div className="flex items-center gap-1">
+          {isMobile && (
+            <Button variant="ghost" size="sm" onClick={() => setMobileView("list")} className="mr-2 gap-1 text-xs">
+              <ChevronLeft className="h-4 w-4" /> Back
+            </Button>
+          )}
+          {!isMobile && (
+            <>
+              <Button variant="ghost" size="icon" className="h-8 w-8"><Archive className="h-4 w-4" /></Button>
+              <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive"><Trash2 className="h-4 w-4" /></Button>
+            </>
+          )}
+        </div>
+        <div className={cn("flex items-center gap-1", isMobile && "hidden" )}>
+          <Button variant="ghost" size="icon" className="h-8 w-8"><Reply className="h-4 w-4" /></Button>
+          <Button variant="ghost" size="icon" className="h-8 w-8"><Forward className="h-4 w-4" /></Button>
+        </div>
+      </div>
+
+      <ScrollArea className="flex-1">
+        <div className="flex flex-col p-4 sm:p-6">
+          <div className="flex items-start justify-between">
+            <div className="flex items-start gap-3 sm:gap-4">
+              <Avatar className="h-10 w-10">
+                <AvatarFallback className="bg-primary/10 text-primary text-xs font-bold">
+                  {getInitials(selectedEmail.from?.emailAddress?.name || "??")}
+                </AvatarFallback>
+              </Avatar>
+              <div className="grid gap-0.5">
+                <div className="font-bold text-sm sm:text-base">{selectedEmail.from?.emailAddress?.name}</div>
+                <div className="text-xs font-medium text-foreground">{selectedEmail.subject}</div>
+                <div className="text-[10px] text-muted-foreground truncate max-w-[200px] sm:max-w-none">
+                  {selectedEmail.from?.emailAddress?.address}
+                </div>
+              </div>
+            </div>
+            <div className="text-[10px] text-muted-foreground whitespace-nowrap pt-1 ml-2">
+              {selectedEmail.receivedDateTime ? format(new Date(selectedEmail.receivedDateTime), "MMM dd, h:mm a") : ""}
+            </div>
+          </div>
+
+          <Separator className="my-6" />
+
+          <div className="prose prose-sm dark:prose-invert max-w-none min-h-[400px]">
+             {selectedEmail.body ? (
+                <div className="w-full bg-white dark:bg-white rounded-lg p-0.5 shadow-sm">
+                   <iframe 
+                    className="w-full h-[600px] border-none" 
+                    srcDoc={`
+                      <style>
+                        body { font-family: sans-serif; color: #333; line-height: 1.5; padding: 10px; margin: 0; }
+                        img { max-width: 100%; height: auto; }
+                        pre { white-space: pre-wrap; word-wrap: break-word; }
+                      </style>
+                      ${processedBody}
+                    `}
+                    sandbox="allow-same-origin allow-popups allow-downloads"
+                    title="Email content"
+                  />
+                </div>
+             ) : (
+                <p className="text-muted-foreground italic text-center py-10">Empty message</p>
+             )}
+          </div>
+
+          {currentAttachments.length > 0 && (
+            <div className="mt-8 border-t pt-4">
+              <h4 className="flex items-center gap-2 text-xs font-bold mb-4 opacity-50 uppercase tracking-widest">
+                <Paperclip className="h-3.5 w-3.5" /> Attachments ({currentAttachments.length})
+              </h4>
+              <div className="grid grid-cols-1 gap-2">
+                {currentAttachments.map((att) => (
+                  <div key={att.id} className="flex items-center justify-between p-3 rounded-xl bg-muted/30 border border-border/50">
+                    <div className="flex flex-col min-w-0">
+                      <p className="text-xs font-bold truncate">{att.name}</p>
+                      <p className="text-[10px] text-muted-foreground">{formatFileSize(att.size)}</p>
+                    </div>
+                    <Button variant="ghost" size="sm" onClick={() => downloadAttachment(att)} className="h-8 w-8 p-0">
+                      <Download className="h-4 w-4" />
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      </ScrollArea>
+    </div>
+  ) : (
+    <div className="flex flex-col items-center justify-center h-full text-muted-foreground opacity-20 gap-4">
+       <MailIcon className="h-12 w-12" />
+       <p className="font-medium">Select an email</p>
+    </div>
+  );
+
+  return (
+    <Card className="border-border shadow-md bg-card overflow-hidden h-[800px] rounded-2xl">
+      {isMobile ? (
+        mobileView === "list" ? MailList : MailDetail
+      ) : (
+        <ResizablePanelGroup direction="horizontal" className="h-full">
+          <ResizablePanel defaultSize={35} minSize={30} maxSize={50}>{MailList}</ResizablePanel>
+          <ResizableHandle withHandle />
+          <ResizablePanel defaultSize={65}>{MailDetail}</ResizablePanel>
+        </ResizablePanelGroup>
+      )}
     </Card>
   );
 };
+
 
 export default MailTab;
