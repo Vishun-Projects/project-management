@@ -1,4 +1,4 @@
-import { PrismaClient } from '../../prisma/client-v3'
+import { PrismaClient } from '@prisma/client'
 
 const prismaClientSingleton = () => {
   return new PrismaClient()
