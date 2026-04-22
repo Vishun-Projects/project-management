@@ -3,7 +3,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
 import { persistQueryClient } from '@tanstack/react-query-persist-client';
-import { useState, useEffect } from "react";
+import { useEffect, useMemo } from "react";
 import { get, set, del } from 'idb-keyval';
 
 /**
@@ -22,7 +22,7 @@ const idbPersister = {
 };
 
 export default function QueryProvider({ children }: { children: React.ReactNode }) {
-  const [queryClient] = useState(
+  const queryClient = useMemo(
     () =>
       new QueryClient({
         defaultOptions: {
@@ -32,7 +32,8 @@ export default function QueryProvider({ children }: { children: React.ReactNode 
             refetchOnWindowFocus: false,
           },
         },
-      })
+      }),
+    []
   );
 
   useEffect(() => {

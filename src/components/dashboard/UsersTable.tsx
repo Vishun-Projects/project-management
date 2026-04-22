@@ -65,6 +65,10 @@ const getAvatarProps = (name: string = "U") => {
   return { initials, colorClass: colors[charCodeSum % colors.length] };
 };
 
+// In-memory cache for photos to prevent redundant 404s and re-fetches
+const photoCache: Record<string, string | null> = {};
+const failedPhotoCache = new Set<string>();
+
 // Intelligent Avatar component that tries to fetch Azure image for domain users
 const AutoAvatar = ({ email, displayName }: { email?: string, displayName: string }) => {
   const [imageUrl, setImageUrl] = useState<string | null>(null);
@@ -72,16 +76,27 @@ const AutoAvatar = ({ email, displayName }: { email?: string, displayName: strin
   const { initials, colorClass } = getAvatarProps(displayName);
 
   useEffect(() => {
-    if (!email) return;
+    if (!email || failedPhotoCache.has(email)) return;
+    if (photoCache[email]) {
+      setImageUrl(photoCache[email]);
+      return;
+    }
 
     let isMounted = true;
     const fetchImage = async () => {
       setIsLoading(true);
       try {
         const url = await fetchGraphImage(`/users/${email}/photo/$value`);
-        if (isMounted) setImageUrl(url);
+        if (isMounted) {
+          if (url) {
+            photoCache[email] = url;
+            setImageUrl(url);
+          } else {
+            failedPhotoCache.add(email);
+          }
+        }
       } catch (e) {
-        // Silent fail, use fallback
+        failedPhotoCache.add(email); // Cache the failure to stop 404 spam
       } finally {
         if (isMounted) setIsLoading(false);
       }
@@ -93,7 +108,7 @@ const AutoAvatar = ({ email, displayName }: { email?: string, displayName: strin
 
   return (
     <div className={cn(
-      "w-10 h-10 rounded-xl border flex items-center justify-center text-xs font-black shadow-inner transition-transform duration-300 group-hover:scale-105 group-hover:shadow-lg overflow-hidden",
+      "w-10 h-10 rounded-xl border flex items-center justify-center text-xs font-black shadow-inner overflow-hidden",
       !imageUrl && colorClass
     )}>
       {imageUrl ? (
@@ -167,15 +182,11 @@ const UsersTable = ({
               <TableHead className="min-w-[240px] text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground/70">User Identity</TableHead>
               <TableHead className="min-w-[180px] text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground/70">Department & Function</TableHead>
               <TableHead className="min-w-[120px] text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground/70">Location</TableHead>
-              {isLdap && (
-                <>
-                  <TableHead className="text-center text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground/70 px-2">Disabled</TableHead>
-                  <TableHead className="text-center text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground/70 px-2">Locked</TableHead>
-                  <TableHead className="text-center text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground/70 px-2">PNE</TableHead>
-                  <TableHead className="text-center text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground/70 px-2">MCP</TableHead>
-                  <TableHead className="text-center text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground/70 px-2">CCP</TableHead>
-                </>
-              )}
+              <TableHead className="text-center text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground/70 px-2">Disabled</TableHead>
+              <TableHead className="text-center text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground/70 px-2">Locked</TableHead>
+              <TableHead className="text-center text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground/70 px-2">PNE</TableHead>
+              <TableHead className="text-center text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground/70 px-2">MCP</TableHead>
+              <TableHead className="text-center text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground/70 px-2">CCP</TableHead>
               <TableHead className="text-right pr-8 text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground/70">Actions</TableHead>
             </TableRow>
           </TableHeader>
@@ -199,13 +210,13 @@ const UsersTable = ({
                 const userId = user.id || user.dn || user.userPrincipalName;
                 const email = user.mail || user.userPrincipalName;
                 
-                // LDAP Specific Flags
+                // LDAP & Cloud Flags
                 const uac = isLdap ? parseInt(user.userAccountControl || '512') : 0;
-                const isAD = isLdap && !!(uac & LDAP_FLAGS.ACCOUNT_DISABLED);
-                const isPNE = isLdap && !!(uac & LDAP_FLAGS.PASSWORD_NEVER_EXPIRES);
-                const isCCP = isLdap && !!(uac & LDAP_FLAGS.USER_CANNOT_CHANGE_PASSWORD);
-                const isLocked = isLdap && user.lockoutTime && parseInt(user.lockoutTime) > 0;
-                const isMCP = isLdap && user.pwdLastSet && parseInt(user.pwdLastSet) === 0;
+                const isAD = isLdap ? !!(uac & LDAP_FLAGS.ACCOUNT_DISABLED) : (user.accountEnabled === false);
+                const isPNE = isLdap ? !!(uac & LDAP_FLAGS.PASSWORD_NEVER_EXPIRES) : false;
+                const isCCP = isLdap ? !!(uac & LDAP_FLAGS.USER_CANNOT_CHANGE_PASSWORD) : false;
+                const isLocked = isLdap ? (user.lockoutTime && parseInt(user.lockoutTime) > 0) : false;
+                const isMCP = isLdap ? (user.pwdLastSet && parseInt(user.pwdLastSet) === 0) : false;
 
                 // Mappings from adstatics
                 const office = mapIdToLabel(user.physicalDeliveryOfficeName, LDAP_STATICS.OFFICES);
@@ -272,25 +283,21 @@ const UsersTable = ({
                       )}
                     </TableCell>
 
-                    {isLdap && (
-                      <>
-                        <TableCell className="text-center px-2 py-4">
-                           <StatusIndicator active={!!isAD} label="Account Disabled" activeColor="red" onClick={() => onToggleStatus?.(user.dn, uac, 'ad', !!isAD)} />
-                        </TableCell>
-                        <TableCell className="text-center px-2 py-4">
-                           <StatusIndicator active={!!isLocked} label="Account Locked" activeColor="red" onClick={() => isLocked && onToggleStatus?.(user.dn, uac, 'al', !!isLocked)} />
-                        </TableCell>
-                        <TableCell className="text-center px-2 py-4">
-                           <StatusIndicator active={!!isPNE} label="Password Never Expires" onClick={() => onToggleStatus?.(user.dn, uac, 'pne', !!isPNE)} />
-                        </TableCell>
-                        <TableCell className="text-center px-2 py-4">
-                           <StatusIndicator active={!!isMCP} label="Must Change Password" activeColor="red" onClick={() => onToggleStatus?.(user.dn, uac, 'umcp', !!isMCP)} />
-                        </TableCell>
-                        <TableCell className="text-center px-2 py-4">
-                           <StatusIndicator active={!!isCCP} label="Cannot Change Password" onClick={() => onToggleStatus?.(user.dn, uac, 'uccp', !!isCCP)} />
-                        </TableCell>
-                      </>
-                    )}
+                    <TableCell className="text-center px-2 py-4">
+                       <StatusIndicator active={!!isAD} label="Account Disabled" activeColor="red" onClick={() => onToggleStatus?.(user.dn, uac, 'ad', !!isAD)} />
+                    </TableCell>
+                    <TableCell className="text-center px-2 py-4">
+                       <StatusIndicator active={!!isLocked} label="Account Locked" activeColor="red" onClick={() => isLocked && onToggleStatus?.(user.dn, uac, 'al', !!isLocked)} />
+                    </TableCell>
+                    <TableCell className="text-center px-2 py-4">
+                       <StatusIndicator active={!!isPNE} label="Password Never Expires" onClick={() => onToggleStatus?.(user.dn, uac, 'pne', !!isPNE)} />
+                    </TableCell>
+                    <TableCell className="text-center px-2 py-4">
+                       <StatusIndicator active={!!isMCP} label="Must Change Password" activeColor="red" onClick={() => onToggleStatus?.(user.dn, uac, 'umcp', !!isMCP)} />
+                    </TableCell>
+                    <TableCell className="text-center px-2 py-4">
+                       <StatusIndicator active={!!isCCP} label="Cannot Change Password" onClick={() => onToggleStatus?.(user.dn, uac, 'uccp', !!isCCP)} />
+                    </TableCell>
 
                     <TableCell className="text-right pr-8 py-4">
                       <DropdownMenu>

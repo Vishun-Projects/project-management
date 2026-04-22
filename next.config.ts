@@ -13,6 +13,10 @@ const nextConfig: NextConfig = {
         source: '/microsoft-graph/:path*',
         destination: 'https://graph.microsoft.com/:path*',
       },
+      {
+        source: '/api-sync/:path*',
+        destination: 'http://localhost:3001/api/:path*',
+      },
     ];
   },
 };

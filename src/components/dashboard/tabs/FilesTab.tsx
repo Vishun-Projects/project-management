@@ -16,6 +16,7 @@ import { cn } from "@/lib/utils";
 interface Props {
   files: DriveItem[];
   userEmail: string;
+  isLoading?: boolean;
 }
 
 const formatSize = (bytes: number) => {
@@ -154,9 +155,10 @@ const FilePreviewContent = ({ file, userEmail }: { file: DriveItem; userEmail: s
   );
 };
 
-const FilesTab = ({ files, userEmail }: Props) => {
+const FilesTab = ({ files, userEmail, isLoading }: Props) => {
+  console.log(`[FilesTab] Initialized with ${files?.length} items for ${userEmail}`);
   const [currentFiles, setCurrentFiles] = useState<DriveItem[]>(files);
-  const [isLoading, setIsLoading] = useState(false);
+  const [isActionLoading, setIsActionLoading] = useState(false);
   const [viewMode, setViewMode] = useState<"list" | "grid">("list");
   const [breadcrumbs, setBreadcrumbs] = useState<Breadcrumb[]>([{ id: null, name: "My files" }]);
   const [selectedFiles, setSelectedFiles] = useState<Set<string>>(new Set());
@@ -232,7 +234,7 @@ const FilesTab = ({ files, userEmail }: Props) => {
   }, [files, breadcrumbs]);
 
   const loadFolder = async (folderId: string | null, newBreadcrumbs: Breadcrumb[]) => {
-    setIsLoading(true);
+    setIsActionLoading(true);
     try {
       if (folderId === null) {
         setCurrentFiles(files);
@@ -245,7 +247,7 @@ const FilesTab = ({ files, userEmail }: Props) => {
     } catch (e: any) {
       toast.error(`Failed to load folder: ${e.message}`);
     } finally {
-      setIsLoading(false);
+      setIsActionLoading(false);
     }
   };
 
@@ -255,7 +257,7 @@ const FilesTab = ({ files, userEmail }: Props) => {
   };
 
   const navigateToBreadcrumb = (index: number) => {
-    if (index === breadcrumbs.length - 1 || isLoading) return;
+    if (index === breadcrumbs.length - 1 || isActionLoading) return;
     const newBreadcrumbs = breadcrumbs.slice(0, index + 1);
     loadFolder(newBreadcrumbs[newBreadcrumbs.length - 1].id, newBreadcrumbs);
   };
@@ -440,7 +442,7 @@ const FilesTab = ({ files, userEmail }: Props) => {
                   </button>
                 </div>
               ))}
-              {isLoading && <Loader2 className="h-3.5 w-3.5 ml-4 animate-spin text-muted-foreground shrink-0" />}
+              {isActionLoading && <Loader2 className="h-3.5 w-3.5 ml-4 animate-spin text-muted-foreground shrink-0" />}
             </nav>
             
             <div className="flex items-center gap-4 text-xs text-muted-foreground shrink-0 pl-4 border-l border-border/50 ml-6">

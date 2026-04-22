@@ -38,6 +38,7 @@ interface Props {
   user: GraphUser;
   nextLink?: string;
   onLoadMore?: (newChats: Chat[], newNextLink?: string) => void;
+  isLoading?: boolean;
 }
 
 const CHAT_PAGE_SIZE = 15;
@@ -69,8 +70,9 @@ const AuthenticatedImage = ({ url, className }: { url: string; className?: strin
   return <img src={src} className={`${className} object-cover`} />;
 };
 
-const TeamsTab = ({ chats, user, nextLink, onLoadMore }: Props) => {
-  const [selectedChat, setSelectedChat] = useState<Chat | null>(chats[0] || null);
+const TeamsTab = ({ teams, chats, user, nextLink, onLoadMore, isLoading }: Props) => {
+  console.log(`[TeamsTab] Initialized with ${teams?.length} teams and ${chats?.length} chats for ${user?.displayName}`);
+  const [selectedChat, setSelectedChat] = useState<Chat | null>(null);
   const [activeMessages, setActiveMessages] = useState<ChatMessage[]>([]);
   const [nextLinkState, setNextLinkState] = useState<string | undefined>(undefined);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
@@ -82,19 +84,37 @@ const TeamsTab = ({ chats, user, nextLink, onLoadMore }: Props) => {
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const topSentinelRef = useRef<HTMLDivElement>(null);
 
+  const unifiedList = useMemo(() => {
+    const list: any[] = [];
+    
+    // Add real chats
+    (chats || []).forEach(c => list.push({ ...c, type: 'chat' }));
+    
+    // Add teams as fallback or if specifically wanting to show them
+    (teams || []).forEach(t => {
+      // Avoid duplicates if a team shows up as a chat (though rare in Graph models)
+      if (!list.find(item => item.id === t.id)) {
+        list.push({
+          id: t.id,
+          memberName: t.displayName,
+          lastMessagePreview: t.description || "Group Team",
+          type: 'team',
+          messages: []
+        });
+      }
+    });
+
+    return list.filter(item => 
+      item.memberName?.toLowerCase().includes(chatFilter.toLowerCase())
+    );
+  }, [chats, teams, chatFilter]);
+
   useEffect(() => {
     const checkMobile = () => setIsMobile(window.innerWidth < 1024);
     checkMobile();
     window.addEventListener("resize", checkMobile);
     return () => window.removeEventListener("resize", checkMobile);
   }, []);
-
-  // Auto-select first chat when data arrives
-  useEffect(() => {
-    if (chats.length > 0 && !selectedChat) {
-      setSelectedChat(chats[0]);
-    }
-  }, [chats, selectedChat]);
 
   // Sync mobile view with selection
   useEffect(() => {
@@ -210,42 +230,63 @@ const TeamsTab = ({ chats, user, nextLink, onLoadMore }: Props) => {
 
       <ScrollArea className="flex-1">
         <div className="flex flex-col p-2 space-y-1">
-          {filteredChats.map((chat) => (
+          {isLoading && (
+            <div className="space-y-4 p-2">
+              {[1, 2, 3].map((i) => (
+                <div key={i} className="flex gap-3 animate-pulse">
+                  <div className="h-10 w-10 bg-muted rounded-xl" />
+                  <div className="flex-1 space-y-2">
+                     <div className="h-3 w-20 bg-muted rounded" />
+                     <div className="h-3 w-full bg-muted/60 rounded" />
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+          {!isLoading && unifiedList.map((item) => (
             <button
-              key={chat.id}
+              key={item.id}
               onClick={() => {
-                setSelectedChat(chat);
+                setSelectedChat(item);
                 if (isMobile) setMobileView("detail");
               }}
               className={cn(
                 "flex items-start gap-3 rounded-xl p-3 text-left transition-all",
-                selectedChat?.id === chat.id ? "bg-muted shadow-sm" : "hover:bg-muted/40"
+                selectedChat?.id === item.id ? "bg-muted shadow-sm" : "hover:bg-muted/40"
               )}
             >
                <div className="relative">
                   <Avatar className="h-10 w-10">
-                    <AvatarFallback className="bg-primary/5 text-primary text-[10px] font-bold">
-                      {getInitials(chat.memberName)}
+                    <AvatarFallback className={cn(
+                      "text-[10px] font-bold",
+                      item.type === 'team' ? "bg-blue-500/10 text-blue-500" : "bg-primary/5 text-primary"
+                    )}>
+                      {getInitials(item.memberName)}
                     </AvatarFallback>
                   </Avatar>
-                  {getMockStatus(chat.memberName) === "Online" && (
+                  {item.type === 'chat' && getMockStatus(item.memberName) === "Online" && (
                      <span className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full border-2 border-background bg-emerald-500" />
+                  )}
+                  {item.type === 'team' && (
+                     <div className="absolute -bottom-1 -right-1 h-4 w-4 rounded-full bg-blue-500 flex items-center justify-center border-2 border-background">
+                       <MessageSquare className="h-2 w-2 text-white" />
+                     </div>
                   )}
                </div>
                <div className="flex-1 min-w-0 flex flex-col gap-0.5">
                   <div className="flex items-center justify-between">
-                     <span className="font-bold text-xs truncate">{chat.memberName}</span>
+                     <span className="font-bold text-xs truncate">{item.memberName}</span>
                      <span className="text-[10px] text-muted-foreground opacity-70">
-                       {getMockRecentTime(chat.memberName)}
+                       {item.type === 'chat' ? getMockRecentTime(item.memberName) : "Team"}
                      </span>
                   </div>
                   <div className="flex items-center justify-between gap-2">
                      <p className="text-[11px] text-muted-foreground truncate opacity-70">
-                       {chat.lastMessagePreview}
+                       {item.lastMessagePreview}
                      </p>
-                     {getMockUnread(chat.memberName) > 0 && (
+                     {item.type === 'chat' && getMockUnread(item.memberName) > 0 && (
                         <span className="flex h-4 w-4 items-center justify-center rounded-full bg-emerald-500 text-[9px] font-bold text-white shrink-0">
-                          {getMockUnread(chat.memberName)}
+                          {getMockUnread(item.memberName)}
                         </span>
                      )}
                   </div>

@@ -1,22 +1,34 @@
 import { GraphUser } from "@/types/user";
 
-const API_BASE_URL = typeof window !== 'undefined' 
-  ? (process.env.NEXT_PUBLIC_SYNC_SERVER_URL || "http://localhost:3001/api")
-  : "http://localhost:3001/api";
+const API_BASE_URL = "/api-sync";
 
 let isServerOffline = false;
+let isSyncDisabled = false;
+let isFallback = false;
 let lastCheckTime = 0;
 
 const checkServerHealth = async () => {
   const now = Date.now();
-  if (isServerOffline && now - lastCheckTime < 60000) return false; // Don't check more than once a minute if offline
+  // If we've determined the server is dead or sync is disabled for this session, don't re-check every time
+  if (isServerOffline || isSyncDisabled) return false;
   
+  if (now - lastCheckTime < 30000) return true; // Cache healthy status for 30s
+
   try {
     const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 1000);
+    const timeoutId = setTimeout(() => controller.abort(), 800); // Tight timeout
+    // Hit the proxy endpoint
     const response = await fetch(`${API_BASE_URL}/users`, { method: 'HEAD', signal: controller.signal });
     clearTimeout(timeoutId);
-    isServerOffline = !response.ok && response.status !== 404;
+    
+    // If we get a 404 on the base users endpoint, the server is running but doesn't have this API.
+    // In that case, we should treat it as 'Sync Disabled' to stop the noise.
+    if (response.status === 404) {
+       isSyncDisabled = true;
+       return false;
+    }
+
+    isServerOffline = !response.ok;
     lastCheckTime = now;
     return !isServerOffline;
   } catch (e) {
@@ -35,18 +47,30 @@ export const dbSyncService = {
    * Fetches all cached users from the wp_data_users table
    */
   async fetchAllCachedUsers(): Promise<GraphUser[]> {
-    if (!await checkServerHealth()) return [];
+    const isOnline = await checkServerHealth();
     
-    try {
-      const response = await fetch(`${API_BASE_URL}/users`);
-      if (!response.ok) return [];
-      return await response.json();
-    } catch (e) {
-      if (e instanceof TypeError && e.message.includes("fetch")) {
-        // Silently handled by health check
-      } else {
-        console.error("Failed to fetch all cached users:", e);
+    if (isOnline) {
+      try {
+        const response = await fetch(`${API_BASE_URL}/users`);
+        if (response.ok) {
+          const users = await response.json();
+          if (users && users.length > 0) {
+            isFallback = false;
+            return users;
+          }
+        }
+      } catch (e) {
+        console.warn("Fast Cache failed, falling back to Graph API...");
       }
+    }
+    
+    // Fallback to Live Graph Data
+    try {
+      isFallback = true;
+      const { fetchGraphUsers } = await import("./microsoft-graph");
+      return await fetchGraphUsers();
+    } catch (err) {
+      console.error("Critical: Both Cache and Live Fetch failed", err);
       return [];
     }
   },
@@ -55,44 +79,47 @@ export const dbSyncService = {
    * Fetches the cached user rapidly from Supabase `wp_data.users` table
    */
   async getCachedUser(email: string): Promise<GraphUser | null> {
-    if (!await checkServerHealth()) return null;
-    try {
-      const response = await fetch(`${API_BASE_URL}/users/${encodeURIComponent(email)}`);
-      
-      if (!response.ok) {
-        if (response.status !== 404) {
-          console.error(`MySQL cache fetch error: ${response.status} ${response.statusText}`);
+    const isOnline = await checkServerHealth();
+    
+    if (isOnline) {
+      try {
+        const response = await fetch(`${API_BASE_URL}/users/${encodeURIComponent(email)}`);
+        
+        if (response.ok) {
+          const data = await response.json();
+          if (data) {
+             isFallback = false;
+             // Reconstruct GraphUser natively from SQL schema map
+             return {
+               id: data.azure_id,
+               displayName: data.display_name,
+               mail: data.email,
+               jobTitle: data.job_title,
+               department: data.department,
+               officeLocation: data.office_location,
+               mobilePhone: data.mobile_phone,
+               city: data.city,
+               postalCode: data.postal_code,
+               streetAddress: data.street_address,
+               mailNickname: data.mail_nickname,
+               accountEnabled: Boolean(data.account_enabled),
+               lastSignInDateTime: data.last_sign_in_datetime,
+               userPrincipalName: data.email, // Standardized 
+               createdDateTime: data.created_at,
+               manager: data.manager_name ? { displayName: data.manager_name, mail: "" } : null,
+             };
+          }
         }
-        return null;
+      } catch (e) {
+        console.warn("MySQL cache fetch failed, bypassing cache...");
       }
+    }
 
-      const data = await response.json();
-      if (!data) return null;
-
-      // Reconstruct GraphUser natively from SQL schema map
-      return {
-        id: data.azure_id,
-        displayName: data.display_name,
-        mail: data.email,
-        jobTitle: data.job_title,
-        department: data.department,
-        officeLocation: data.office_location,
-        mobilePhone: data.mobile_phone,
-        city: data.city,
-        postalCode: data.postal_code,
-        streetAddress: data.street_address,
-        mailNickname: data.mail_nickname,
-        accountEnabled: Boolean(data.account_enabled),
-        lastSignInDateTime: data.last_sign_in_datetime,
-        userPrincipalName: data.email, // Standardized 
-        createdDateTime: data.created_at,
-        manager: data.manager_name ? { displayName: data.manager_name, mail: "" } : null,
-      };
-    } catch (e) {
-      // Quietly fail for connectivity issues to keep UX clean
-      if (!(e instanceof TypeError && e.message.includes("fetch"))) {
-        console.error("MySQL network connectivity failed:", e);
-      }
+    try {
+      isFallback = true;
+      const { fetchCoreProfile } = await import("./microsoft-graph");
+      return await fetchCoreProfile(email);
+    } catch (err) {
       return null;
     }
   },
@@ -103,8 +130,12 @@ export const dbSyncService = {
    */
   async fetchFullCachedUserData(email: string): Promise<any | null> {
     const user = await this.getCachedUser(email);
-    if (!user) return null;
+    if (!user) {
+      console.log(`[Cache] No user record found for ${email}`);
+      return null;
+    }
 
+    console.log(`[Cache] Fetching module data for ${user.id}...`);
     // Fetch all module data in parallel for speed
     const [emails, files, teams, memberships] = await Promise.all([
       this.fetchModuleCache(user.id, 'mail'),
@@ -112,6 +143,8 @@ export const dbSyncService = {
       this.fetchModuleCache(user.id, 'teams'),
       this.fetchModuleCache(user.id, 'permissions')
     ]);
+
+    console.log(`[Cache] Module status: Emails(${emails?.length}) Files(${files?.length}) Teams(${teams?.length})`);
 
     return {
       user: user,
@@ -141,7 +174,14 @@ export const dbSyncService = {
   },
 
   /**
-   * Syncs a list of items to the module cache table
+   * Returns whether the service is currently falling back to live data
+   */
+  isUsingFallback(): boolean {
+    return isFallback;
+  },
+
+  /**
+   * syncs a list of items to the module cache table
    */
   async syncModuleItems(userId: string, moduleType: string, items: any[]): Promise<void> {
     if (!await checkServerHealth()) return;
@@ -166,7 +206,7 @@ export const dbSyncService = {
    * Pushes the latest Graph API data into the database asynchronously.
    */
   async upsertAzureUser(user: GraphUser): Promise<void> {
-    if (!await checkServerHealth()) return;
+    if (isSyncDisabled || !await checkServerHealth()) return;
     try {
       const response = await fetch(`${API_BASE_URL}/users/sync`, {
         method: "POST",
@@ -177,6 +217,10 @@ export const dbSyncService = {
       });
       
       if (!response.ok) {
+        if (response.status === 404) {
+          isSyncDisabled = true; // Stop trying if endpoint doesn't exist
+          return;
+        }
         const errData = await response.json().catch(() => null);
         console.error("Failed to Sync User to MySQL:", errData || response.statusText);
       }

@@ -7,9 +7,10 @@ import { format } from "date-fns";
 
 interface Props {
   events: CalendarEvent[];
+  isLoading?: boolean;
 }
 
-const CalendarTab = ({ events }: Props) => (
+const CalendarTab = ({ events, isLoading }: Props) => (
   <Card className="border-border shadow-sm">
     <CardHeader>
       <CardTitle className="text-lg flex items-center gap-2">
@@ -17,7 +18,20 @@ const CalendarTab = ({ events }: Props) => (
       </CardTitle>
     </CardHeader>
     <CardContent className="space-y-4">
-      {events.map((event) => (
+      {isLoading && (
+        <div className="space-y-4">
+          {[1, 2, 3].map((i) => (
+            <div key={i} className="flex items-start justify-between p-4 rounded-lg bg-muted/30 border border-border animate-pulse">
+              <div className="space-y-2 flex-1">
+                <div className="h-4 w-1/3 bg-muted rounded" />
+                <div className="h-3 w-1/2 bg-muted/60 rounded" />
+              </div>
+              <div className="h-8 w-16 bg-muted rounded ml-4" />
+            </div>
+          ))}
+        </div>
+      )}
+      {!isLoading && events.map((event) => (
         <div key={event.id} className="flex items-start justify-between p-4 rounded-lg bg-muted/50 border border-border">
           <div className="space-y-1">
             <h4 className="font-semibold text-card-foreground">{event.subject}</h4>
@@ -44,7 +58,7 @@ const CalendarTab = ({ events }: Props) => (
           )}
         </div>
       ))}
-      {events.length === 0 && <p className="text-center text-muted-foreground py-8">No upcoming events</p>}
+      {!isLoading && events.length === 0 && <p className="text-center text-muted-foreground py-8">No upcoming events</p>}
     </CardContent>
   </Card>
 );

@@ -72,22 +72,22 @@ const ProfileTab = ({ user }: Props) => {
         <CardContent className="p-6">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-x-12 gap-y-0">
             <div>
-              <h3 className="text-[10px] font-black uppercase text-primary/70 tracking-[0.25em] mb-4 mt-0 opacity-80">Identity Architecture</h3>
-              <InfoRow label="Display Identity" value={user.displayName} />
-              <InfoRow label="Access Key (UPN/ID)" value={user.userPrincipalName || user.sAMAccountName} />
-              <InfoRow label="Registry Alias" value={user.mailNickname || user.givenName} />
-              <InfoRow label="Reporting Line" value={user.manager?.displayName || user.manager} />
-              <InfoRow label="Node Creation Date" value={safeFormat(user.wpJoinDate || user.createdDateTime, "MMMM dd, yyyy")} />
-              {!isLdap && <InfoRow label="System Authentication" value={safeFormat(user.lastSignInDateTime, "MMM dd, yyyy 'at' h:mm a")} />}
+              <h3 className="text-[10px] font-black uppercase text-primary/70 tracking-[0.25em] mb-4 mt-0 opacity-80">Identity</h3>
+              <InfoRow label="Name" value={user.displayName} />
+              <InfoRow label="Username" value={user.userPrincipalName || user.sAMAccountName} />
+              <InfoRow label="Alias" value={user.mailNickname || user.givenName} />
+              <InfoRow label="Reports to" value={user.manager?.displayName || user.manager} />
+              <InfoRow label="Joined on" value={safeFormat(user.wpJoinDate || user.createdDateTime, "MMMM dd, yyyy")} />
+              {!isLdap && <InfoRow label="Last Sign-in" value={safeFormat(user.lastSignInDateTime, "MMM dd, yyyy 'at' h:mm a")} />}
             </div>
             <div>
-              <h3 className="text-[10px] font-black uppercase text-primary/70 tracking-[0.25em] mb-4 mt-8 md:mt-0 opacity-80">Demographics & Nexus</h3>
-              <InfoRow label="Personal Uplink" value={user.wppersonalemail || "N/A"} />
-              <InfoRow label="Origin Date" value={safeFormat(user.wpBirthDate, "MMMM dd, yyyy")} />
-              <InfoRow label="Gender Marker" value={user.wpGender === "1" || user.wpGender?.includes("1") ? "Male" : user.wpGender === "2" || user.wpGender?.includes("2") ? "Female" : "N/A"} />
-              <InfoRow label="Communication Node" value={user.mobilePhone || user.mobile} />
-              <InfoRow label="Deployment Base" value={user.officeLocation || user.physicalDeliveryOfficeName} />
-              <InfoRow label="Street Vector" value={user.streetAddress} />
+              <h3 className="text-[10px] font-black uppercase text-primary/70 tracking-[0.25em] mb-4 mt-8 md:mt-0 opacity-80">Details</h3>
+              <InfoRow label="Personal Email" value={user.wppersonalemail || "N/A"} />
+              <InfoRow label="Birthday" value={safeFormat(user.wpBirthDate, "MMMM dd, yyyy")} />
+              <InfoRow label="Gender" value={user.wpGender === "1" || user.wpGender?.includes("1") ? "Male" : user.wpGender === "2" || user.wpGender?.includes("2") ? "Female" : "N/A"} />
+              <InfoRow label="Mobile" value={user.mobilePhone || user.mobile} />
+              <InfoRow label="Location" value={user.officeLocation || user.physicalDeliveryOfficeName} />
+              <InfoRow label="Address" value={user.streetAddress} />
             </div>
           </div>
         </CardContent>

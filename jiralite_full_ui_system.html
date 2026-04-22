@@ -1,0 +1,314 @@
+
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:var(--font-sans)}
+.root{padding:1rem 0;color:var(--color-text-primary)}
+.tier-label{font-size:11px;font-weight:500;letter-spacing:.08em;text-transform:uppercase;color:var(--color-text-tertiary);margin:0 0 10px}
+.tier-divider{display:flex;align-items:center;gap:10px;margin:24px 0 14px}
+.tier-line{flex:1;height:.5px;background:var(--color-border-tertiary)}
+.screen{background:var(--color-background-primary);border:.5px solid var(--color-border-tertiary);border-radius:var(--border-radius-lg);padding:14px 16px;margin-bottom:8px;cursor:pointer;transition:border-color .15s}
+.screen:hover{border-color:var(--color-border-secondary)}
+.screen-top{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:8px}
+.screen-name{font-size:14px;font-weight:500;line-height:1.3}
+.screen-route{font-family:var(--font-mono);font-size:11px;color:var(--color-text-tertiary);margin-top:2px}
+.badges{display:flex;gap:5px;flex-wrap:wrap;flex-shrink:0}
+.badge{font-size:10px;padding:2px 7px;border-radius:20px;white-space:nowrap;font-weight:500}
+.b-layout{background:var(--color-background-info);color:var(--color-text-info)}
+.b-mobile{background:var(--color-background-success);color:var(--color-text-success)}
+.b-role{background:var(--color-background-warning);color:var(--color-text-warning)}
+.b-critical{background:var(--color-background-danger);color:var(--color-text-danger)}
+.screen-meta{display:grid;grid-template-columns:1fr 1fr;gap:6px 16px;margin-top:8px}
+.meta-row{font-size:12px;color:var(--color-text-secondary);line-height:1.5}
+.meta-label{color:var(--color-text-tertiary);font-size:11px;margin-bottom:1px}
+.expand-btn{font-size:11px;color:var(--color-text-tertiary);background:none;border:none;cursor:pointer;padding:0;margin-top:6px}
+.detail{display:none;margin-top:10px;padding-top:10px;border-top:.5px solid var(--color-border-tertiary)}
+.detail.open{display:block}
+.detail-row{display:flex;gap:8px;font-size:12px;margin-bottom:5px;line-height:1.5}
+.detail-key{color:var(--color-text-tertiary);min-width:80px;flex-shrink:0}
+.detail-val{color:var(--color-text-secondary)}
+.section-intro{font-size:13px;color:var(--color-text-secondary);margin-bottom:14px;line-height:1.6}
+.ask-btn{font-size:12px;padding:5px 12px;border-radius:var(--border-radius-md);cursor:pointer;margin-top:12px;display:inline-block}
+</style>
+
+<div class="root">
+<h2 class="sr-only">Jira-Lite complete UI system — all screens, layout decisions, and mobile strategies</h2>
+
+<div class="tier-divider"><div class="tier-line"></div><span class="tier-label">Global layer — 7 screens</span><div class="tier-line"></div></div>
+<p class="section-intro">The shell every user lands in. Context-agnostic. Sidebar shows global nav. Theme: Command Center energy — dense, dark, data-forward.</p>
+
+<div class="screen" id="s1">
+  <div class="screen-top">
+    <div><div class="screen-name">Command Center</div><div class="screen-route">/</div></div>
+    <div class="badges"><span class="badge b-layout">Bento Grid</span><span class="badge b-critical">Primary Landing</span></div>
+  </div>
+  <div class="screen-meta">
+    <div><div class="meta-label">Desktop layout</div><div class="meta-row">Asymmetric bento — 3-col grid, varying card sizes. Largest card = global KPI strip. Mid cards = critical bugs feed + overdue tasks. Small cards = AI insight snippet, active sprints count, team velocity sparkline. Top-right: pulsing red dot for live alerts.</div></div>
+    <div><div class="meta-label">Mobile layout</div><div class="meta-row">Single column. Order by urgency: (1) Alert banner if any blockers, (2) "My focus today" — my 3 assigned tickets as chips, (3) 3 KPI stat pills in a row, (4) Critical bugs feed (card list, 4 items), (5) Activity stream (last 5 events). NO charts on mobile.</div></div>
+  </div>
+  <button class="expand-btn" onclick="toggle('d1',this)">Show interaction + component details ↓</button>
+  <div class="detail" id="d1">
+    <div class="detail-row"><span class="detail-key">Key widget</span><span class="detail-val">KPI strip: Total open tickets / Active sprints / Overdue tasks / Critical bugs. Each as a metric card (number large, label muted below). Color-coded: red if over threshold.</span></div>
+    <div class="detail-row"><span class="detail-key">Bento cards</span><span class="detail-val">Each card is a self-contained module. Cards are NOT expandable inline — they link to their source screen. "Critical bugs" card → /bugs. "Overdue tasks" → /kanban filtered. Clicking AI insight → opens AI panel sidebar.</span></div>
+    <div class="detail-row"><span class="detail-key">Live indicator</span><span class="detail-val">Pulsing green/red status dot top-right corner of the page header (not inside a card). Green = all systems healthy. Red = 1+ critical unassigned bug. Uses CSS animation: pulse 2s ease-in-out infinite. NOT a toast — permanent ambient signal.</span></div>
+    <div class="detail-row"><span class="detail-key">Mobile FAB</span><span class="detail-val">Bottom-right FAB (+) opens quick-create bottom sheet: choose type (Ticket / Bug / Note). 3-tap action max.</span></div>
+    <div class="detail-row"><span class="detail-key">Empty state</span><span class="detail-val">On first load with no data: each bento card shows a skeleton shimmer, then resolves to either data or a friendly empty state (icon + "No critical bugs" type messages).</span></div>
+  </div>
+</div>
+
+<div class="screen" id="s2">
+  <div class="screen-top">
+    <div><div class="screen-name">Projects</div><div class="screen-route">/projects</div></div>
+    <div class="badges"><span class="badge b-layout">Toggleable View</span><span class="badge b-mobile">Card-first mobile</span></div>
+  </div>
+  <div class="screen-meta">
+    <div><div class="meta-label">Desktop layout</div><div class="meta-row">Toggle between List view (dense table: name, lead, status, progress bar, ticket count, last activity) and Card Grid (3-col, each card has project icon, name, sprint progress bar, team avatars, open ticket count). Search bar + filter chips (All / Active / Archived) sticky at top.</div></div>
+    <div><div class="meta-label">Mobile layout</div><div class="meta-row">Grid view hidden. Card list only (single column). Search bar sticky. Filter as horizontal scrollable chip row. Card: project color dot + name + sprint badge + "N open" pill. Tap → enters project workspace. No table on mobile ever.</div></div>
+  </div>
+  <button class="expand-btn" onclick="toggle('d2',this)">Show interaction + component details ↓</button>
+  <div class="detail" id="d2">
+    <div class="detail-row"><span class="detail-key">Project card</span><span class="detail-val">Left accent: 3px colored bar unique to each project (consistent color per project ID, derived from project slug hash). Name 15px 600. Sprint tag + progress bar (thin, 4px). Team avatars (max 4, +N overflow). Status chip: Active/Paused/Archived.</span></div>
+    <div class="detail-row"><span class="detail-key">Create project</span><span class="detail-val">FAB on desktop + mobile. Opens a 3-step modal/bottom-sheet: (1) Name + icon + color, (2) Add members, (3) Link repo (optional). NOT a full page — keep user in /projects context.</span></div>
+    <div class="detail-row"><span class="detail-key">Long press (mobile)</span><span class="detail-val">Reveals context menu: Archive / Duplicate / Leave project.</span></div>
+    <div class="detail-row"><span class="detail-key">Empty state</span><span class="detail-val">Illustration of a blank board + "No projects yet. Create your first one." + CTA button centered.</span></div>
+  </div>
+</div>
+
+<div class="screen" id="s3">
+  <div class="screen-top">
+    <div><div class="screen-name">Team Directory</div><div class="screen-route">/team</div></div>
+    <div class="badges"><span class="badge b-layout">Registry Style</span><span class="badge b-mobile">List-native</span></div>
+  </div>
+  <div class="screen-meta">
+    <div><div class="meta-label">Desktop layout</div><div class="meta-row">Two-column split. Left: searchable member list with avatar, name, role badge, invitation status dot (green=active, amber=pending, red=revoked). Right panel: selected member's profile card — avatar large, role, email, joined date, assigned projects, global permissions checkboxes.</div></div>
+    <div><div class="meta-label">Mobile layout</div><div class="meta-row">Single column list only. Right panel becomes a full-screen push route when a member is tapped. Member row: avatar (36px) + name + role badge + status dot. All in 56px rows. Invite button as FAB.</div></div>
+  </div>
+  <button class="expand-btn" onclick="toggle('d3',this)">Show interaction + component details ↓</button>
+  <div class="detail" id="d3">
+    <div class="detail-row"><span class="detail-key">Role badges</span><span class="detail-val">Superuser (purple), Admin (blue), Developer (teal), QA (amber), Viewer (gray). Consistent across the entire app — same badge spec used in every screen that shows member data.</span></div>
+    <div class="detail-row"><span class="detail-key">Invite flow</span><span class="detail-val">FAB → bottom sheet: email input + role selector (chip row) + Send Invite. Pending invites show in list with amber dot and "Resend / Revoke" actions. No full-page route for this.</span></div>
+    <div class="detail-row"><span class="detail-key">Revoke access</span><span class="detail-val">Member profile → "Revoke Access" red button at bottom. Requires confirmation: inline confirm ("Are you sure? This removes them from all projects.") — NOT a separate modal.</span></div>
+  </div>
+</div>
+
+<div class="screen" id="s4">
+  <div class="screen-top">
+    <div><div class="screen-name">Enterprise Hub</div><div class="screen-route">/enterprise</div></div>
+    <div class="badges"><span class="badge b-layout">Intelligence Portal</span><span class="badge b-role">Superuser only</span></div>
+  </div>
+  <div class="screen-meta">
+    <div><div class="meta-label">Desktop layout</div><div class="meta-row">Tabbed interface (3 tabs: Identity Sync / Mail Integration / File Storage). Each tab has a status card at top (connection health: green/red indicator + last sync timestamp) followed by config sections. Glassmorphism ONLY on the status card header — zinc-800 with subtle border, NOT full-page blur.</div></div>
+    <div><div class="meta-label">Mobile layout</div><div class="meta-row">Tabs replaced by a vertical stacked section list (accordion style). Each section expandable. Status card shrinks to a compact row (icon + label + status dot + last sync time). Config inputs are full-width, 48px height. Read-only fields shown as static key-value rows, not disabled inputs.</div></div>
+  </div>
+  <button class="expand-btn" onclick="toggle('d4',this)">Show interaction + component details ↓</button>
+  <div class="detail" id="d4">
+    <div class="detail-row"><span class="detail-key">LDAP/AD sync</span><span class="detail-val">Section: Server URL input, Bind DN, Base DN, password (masked). "Test Connection" button → shows inline result (success: green checkmark + "Connected · 342 users found" / fail: red + error string). "Sync Now" button triggers background job, progress shown as inline status bar — no page reload.</span></div>
+    <div class="detail-row"><span class="detail-key">Microsoft Entra</span><span class="detail-val">OAuth "Connect with Microsoft" button. On connect: shows tenant ID, sync schedule dropdown (Every 6h / Daily / Manual), last sync stats (added/updated/removed counts).</span></div>
+    <div class="detail-row"><span class="detail-key">Mail integration</span><span class="detail-val">Toggle: Email notifications on/off. SMTP config (or use system default). Test email button.</span></div>
+    <div class="detail-row"><span class="detail-key">Access guard</span><span class="detail-val">Non-superusers hitting this route see a full-page 403 state — NOT a redirect to home. Clear message: "Superuser access required" + contact admin link.</span></div>
+  </div>
+</div>
+
+<div class="screen" id="s5">
+  <div class="screen-top">
+    <div><div class="screen-name">Engineering Library (Mastery)</div><div class="screen-route">/mastery</div></div>
+    <div class="badges"><span class="badge b-layout">Editorial / Scholarly</span></div>
+  </div>
+  <div class="screen-meta">
+    <div><div class="meta-label">Desktop layout</div><div class="meta-row">Magazine-style editorial. Large hero quote at top (serif font, large size, left-aligned). Below: 2-col concept grid — each card is a leadership/architecture concept. Clean white cards, no decoration. Generous whitespace. "Currently reading" section if user has bookmarked anything.</div></div>
+    <div><div class="meta-label">Mobile layout</div><div class="meta-row">Hero quote takes full width, smaller font (22px). Concept grid collapses to single column cards. Each card: title + 2-line description + reading time badge + bookmark icon (48px tap target). Bottom tab nav remains.</div></div>
+  </div>
+  <button class="expand-btn" onclick="toggle('d5',this)">Show interaction + component details ↓</button>
+  <div class="detail" id="d5">
+    <div class="detail-row"><span class="detail-key">Concept cards</span><span class="detail-val">Topics: System design, Solution Architecture, Tech Lead skills, Communication, Agile theory. Each card links to a full reading page (full sub-page, NOT bottom sheet — this is long-form content). Card shows estimated read time.</span></div>
+    <div class="detail-row"><span class="detail-key">Reading page</span><span class="detail-val">Clean article layout: title, byline, body text with section headings. Bookmark button in top-right. Progress bar at top (scroll position). Back arrow navigates to /mastery list. No sidebar in reading mode.</span></div>
+    <div class="detail-row"><span class="detail-key">Quote rotation</span><span class="detail-val">Hero quote cycles through 5-6 curated quotes — changes on page load. Subtle fade transition. No controls needed — this is ambient, not interactive.</span></div>
+  </div>
+</div>
+
+<div class="screen" id="s6">
+  <div class="screen-top">
+    <div><div class="screen-name">Global Kanban</div><div class="screen-route">/kanban</div></div>
+    <div class="badges"><span class="badge b-layout">Interactive Board</span><span class="badge b-critical">Most complex mobile</span></div>
+  </div>
+  <div class="screen-meta">
+    <div><div class="meta-label">Desktop layout</div><div class="meta-row">Classic horizontal swim-lane board. 5 columns: Backlog / To Do / In Progress / Code Review / Done. Drag-and-drop cards between columns. Column header shows name + ticket count badge. Top filter bar: filter by project, assignee, type, priority. Board header shows "Global view" indicator.</div></div>
+    <div><div class="meta-label">Mobile layout</div><div class="meta-row">Column-focus mode. One column visible at a time (full width). Column picker: horizontal pill strip at top, shows column name + count badge. Swipe left/right OR tap pill to switch. NO drag-and-drop on mobile. Move action: swipe card left → "Move to..." quick action → opens column picker bottom sheet.</div></div>
+  </div>
+  <button class="expand-btn" onclick="toggle('d6',this)">Show interaction + component details ↓</button>
+  <div class="detail" id="d6">
+    <div class="detail-row"><span class="detail-key">Ticket card spec</span><span class="detail-val">72px min height. Left border 3px: red=critical, orange=high, blue=medium, gray=low. Line 1: ticket ID (mono, 11px muted) + type badge (Feature/Bug/Chore, 11px pill). Line 2: title (14px 500, max 2 lines). Line 3: project tag + assignee avatar (24px) + story points badge. Tap = detail bottom sheet.</span></div>
+    <div class="detail-row"><span class="detail-key">Ticket detail</span><span class="detail-val">Bottom sheet (85% height). Drag handle at top. Scrollable content. Status chip row, assignee row, description (collapsed), sub-tasks checklist, comments (last 3). Sticky "Save" button at bottom. Full ticket page accessible via "Open full view →" link inside the sheet.</span></div>
+    <div class="detail-row"><span class="detail-key">Global vs Project</span><span class="detail-val">Global Kanban shows ALL tickets from ALL projects. Project Kanban (/projects/PJ-101/kanban) shows only that project's tickets. Both use same component, different data scope. Project board has a "Project: Alpha" badge in the header to make context unmistakable.</span></div>
+    <div class="detail-row"><span class="detail-key">Filter persistence</span><span class="detail-val">Filter state (assignee, project, type) persists in URL query params. Sharable filtered views. Active filters show as dismissible chips below the column picker on mobile.</span></div>
+  </div>
+</div>
+
+<div class="screen" id="s7">
+  <div class="screen-top">
+    <div><div class="screen-name">Settings</div><div class="screen-route">/settings</div></div>
+    <div class="badges"><span class="badge b-layout">Split-pane</span></div>
+  </div>
+  <div class="screen-meta">
+    <div><div class="meta-label">Desktop layout</div><div class="meta-row">Left sidebar (200px): section list (Profile / Appearance / Notifications / Security / Billing). Right panel: active section content. Profile: avatar upload, name, bio, timezone. Appearance: theme toggle (Dark/Light/System), compact card density toggle. Notifications: per-category email toggles.</div></div>
+    <div><div class="meta-label">Mobile layout</div><div class="meta-row">Sidebar becomes a full settings list (all sections visible as rows). Tap a section → full-screen push route. Each section page has its own back arrow. No split-pane on mobile.</div></div>
+  </div>
+  <button class="expand-btn" onclick="toggle('d7',this)">Show interaction + component details ↓</button>
+  <div class="detail" id="d7">
+    <div class="detail-row"><span class="detail-key">Profile section</span><span class="detail-val">Avatar: tap to upload (opens native file picker). Name + bio: inline edit (tap field → activates). Save button appears only when there are unsaved changes (dirty state). Cancel discards. No full-form submit.</span></div>
+    <div class="detail-row"><span class="detail-key">Security section</span><span class="detail-val">Change password (current + new + confirm). MFA status: toggle + QR code setup flow. Session management: list of active sessions with device name + last active + "Revoke" per session.</span></div>
+    <div class="detail-row"><span class="detail-key">Danger zone</span><span class="detail-val">Last section. Red section header. Delete account requires typing "DELETE" to confirm. This CANNOT be a swipe or tap — must be intentional keyboard action.</span></div>
+  </div>
+</div>
+
+<div class="tier-divider"><div class="tier-line"></div><span class="tier-label">Project workspace — 8 screens per project</span><div class="tier-line"></div></div>
+<p class="section-intro">Entered from /projects/PJ-101. Sidebar dynamically switches to project-specific nav. Context always visible: project name + sprint indicator in every header. Theme: same Zinc-950 base, but with the project's accent color applied to the sidebar and active elements.</p>
+
+<div class="screen" id="s8">
+  <div class="screen-top">
+    <div><div class="screen-name">Project Overview</div><div class="screen-route">/projects/[id]</div></div>
+    <div class="badges"><span class="badge b-layout">KPI Dashboard</span></div>
+  </div>
+  <div class="screen-meta">
+    <div><div class="meta-label">Desktop layout</div><div class="meta-row">Top: 4 KPI metric cards (Sprint Progress %, Open Tickets, Bugs, Overdue). Below: 2-col split — Left: burndown chart (line chart, this sprint). Right: recent activity feed (project-scoped only). Below those: Team workload mini-map (member avatars + their ticket count bar).</div></div>
+    <div><div class="meta-label">Mobile layout</div><div class="meta-row">4 KPI cards in 2×2 grid (each 50% width, 80px height). Sprint progress card takes full width (progress bar visual). Burndown chart replaced with a single-number "Days remaining" + sparkline. Activity feed: last 5 events. Team workload: avatar row only (no bars).</div></div>
+  </div>
+  <button class="expand-btn" onclick="toggle('d8',this)">Show interaction + component details ↓</button>
+  <div class="detail" id="d8">
+    <div class="detail-row"><span class="detail-key">Burndown chart</span><span class="detail-val">Line chart (Chart.js or recharts). X-axis: sprint days. Y-axis: remaining story points. Two lines: Ideal burndown (dashed) + Actual (solid accent color). If actual is above ideal = behind schedule (chart line turns amber/red). Mobile: simplify to sparkline only.</span></div>
+    <div class="detail-row"><span class="detail-key">Sprint health</span><span class="detail-val">Color-coded sprint card: Green (on track), Amber (slightly behind), Red (significantly behind). Calculated from % completion vs % days elapsed. This color propagates to the project's left accent bar in the /projects list.</span></div>
+    <div class="detail-row"><span class="detail-key">Activity feed</span><span class="detail-val">Real-time (or polling every 30s). Each event: avatar + action text + relative time ("Riya moved AUTH-42 to Code Review · 3m ago"). Click event → opens that ticket's detail. This feed is project-scoped, unlike the global feed on Command Center.</span></div>
+  </div>
+</div>
+
+<div class="screen" id="s9">
+  <div class="screen-top">
+    <div><div class="screen-name">Project Kanban</div><div class="screen-route">/projects/[id]/kanban</div></div>
+    <div class="badges"><span class="badge b-layout">Drag-and-drop Board</span><span class="badge b-critical">Core daily screen</span></div>
+  </div>
+  <div class="screen-meta">
+    <div><div class="meta-label">Desktop layout</div><div class="meta-row">Same as Global Kanban but scoped to this project. Additional feature: "Group by" toggle (by assignee shows swimlane rows per person). Column headers show WIP limit indicator — if column count exceeds limit, header turns amber with a warning badge.</div></div>
+    <div><div class="meta-label">Mobile layout</div><div class="meta-row">Column-focus mode (same as Global Kanban). Extra: "My tickets" toggle chip at top — when on, filters to only show tickets assigned to logged-in user. This is the #1 most-used mobile gesture — put it as the first chip in the row.</div></div>
+  </div>
+  <button class="expand-btn" onclick="toggle('d9',this)">Show interaction + component details ↓</button>
+  <div class="detail" id="d9">
+    <div class="detail-row"><span class="detail-key">WIP limits</span><span class="detail-val">Each column has a configurable WIP limit (set in project settings). If ticket count exceeds limit: column header bg turns amber, count badge turns red, tooltip shows "WIP limit exceeded (8/6)". Cards can still be added — this is a warning, not a hard block.</span></div>
+    <div class="detail-row"><span class="detail-key">Drag-and-drop</span><span class="detail-val">Desktop only. Uses @dnd-kit/core (lightweight, accessible). On drop: optimistic update (card moves instantly), background server action, rollback if fails. Dragging a card: slight scale(1.05) + shadow + cursor:grabbing. Drop zone: dashed border highlights the target column.</span></div>
+    <div class="detail-row"><span class="detail-key">Quick create</span><span class="detail-val">Each column has a "+ Add ticket" button at the bottom (desktop). Clicking opens an inline mini-form at the bottom of the column: just a title input + Enter to create. Type defaults to whatever's dominant in that column. More fields accessible via full ticket modal.</span></div>
+  </div>
+</div>
+
+<div class="screen" id="s10">
+  <div class="screen-top">
+    <div><div class="screen-name">Backlog</div><div class="screen-route">/projects/[id]/backlog</div></div>
+    <div class="badges"><span class="badge b-layout">Prioritized List</span></div>
+  </div>
+  <div class="screen-meta">
+    <div><div class="meta-label">Desktop layout</div><div class="meta-row">Two-panel: Backlog list (left, scrollable, drag to reorder priority) + Sprint panel (right, shows current sprint contents + "Start Sprint" / "Complete Sprint" CTA). Backlog items: draggable rows — drag from backlog into sprint panel to add to sprint. "Epics" filter chips at top.</div></div>
+    <div><div class="meta-label">Mobile layout</div><div class="meta-row">Tabs: "Backlog" / "Current Sprint" (replace two-panel split). Backlog tab: sorted list, swipe-left to "Add to Sprint". Sprint tab: current sprint items, swipe-left to "Remove from Sprint". No drag-reorder on mobile — use a "Prioritize" mode that shows up/down arrows.</div></div>
+  </div>
+  <button class="expand-btn" onclick="toggle('d10',this)">Show interaction + component details ↓</button>
+  <div class="detail" id="d10">
+    <div class="detail-row"><span class="detail-key">Backlog item row</span><span class="detail-val">Priority dot (colored) + ticket ID (mono) + title + type badge + story points + assignee avatar. Drag handle on far left (desktop). Row height 52px. Clicking opens ticket detail bottom sheet (NOT full page — keeps list context).</span></div>
+    <div class="detail-row"><span class="detail-key">Epic grouping</span><span class="detail-val">Backlog items can be grouped by Epic. Epic = collapsible section header (colored, shows epic name + total story points inside). Toggle "Group by Epic" in top-right. When grouped, drag within groups to reorder.</span></div>
+    <div class="detail-row"><span class="detail-key">Sprint panel (desktop)</span><span class="detail-val">Shows sprint name + date range + capacity bar (total points vs team capacity). "Start Sprint" button: opens modal to set start/end dates. "Complete Sprint" button: only visible when sprint is active, shows how many tickets are Done vs incomplete, offers to move incomplete to next sprint or backlog.</span></div>
+  </div>
+</div>
+
+<div class="screen" id="s11">
+  <div class="screen-top">
+    <div><div class="screen-name">Sprints</div><div class="screen-route">/projects/[id]/sprints</div></div>
+    <div class="badges"><span class="badge b-layout">Cycle Management</span></div>
+  </div>
+  <div class="screen-meta">
+    <div><div class="meta-label">Desktop layout</div><div class="meta-row">Active sprint card at top (prominent, full-width): sprint name, dates, velocity bar, capacity fill, "Complete Sprint" CTA. Below: Past sprints table (sprint number, dates, velocity score, completion %, carried-over count). Velocity trend chart (bar chart, last 8 sprints).</div></div>
+    <div><div class="meta-label">Mobile layout</div><div class="meta-row">Active sprint card: full-width, big "Days remaining" number, progress bar, 3 stat pills. Velocity chart: replaced with last-4 sparkline + current velocity as large number. Past sprints: compressed list (name + date + velocity score only, single line per sprint). No table.</div></div>
+  </div>
+  <button class="expand-btn" onclick="toggle('d11',this)">Show interaction + component details ↓</button>
+  <div class="detail" id="d11">
+    <div class="detail-row"><span class="detail-key">Velocity scoring</span><span class="detail-val">Velocity = completed story points in sprint. Shown as a number with trend arrow (↑ vs last sprint / ↓ vs last sprint). Rolling average of last 3 sprints shown as secondary number. Color: green if above rolling avg, amber if below.</span></div>
+    <div class="detail-row"><span class="detail-key">Complete sprint flow</span><span class="detail-val">Multi-step bottom sheet: Step 1 — Summary (X done, Y incomplete). Step 2 — What to do with incomplete tickets (move to backlog / create new sprint / leave in current). Step 3 — Confirm. This flow is critical — must be mobile-perfect since Scrum Masters often do this in a meeting.</span></div>
+  </div>
+</div>
+
+<div class="screen" id="s12">
+  <div class="screen-top">
+    <div><div class="screen-name">Bugs</div><div class="screen-route">/projects/[id]/bugs</div></div>
+    <div class="badges"><span class="badge b-layout">Specialized Tracker</span><span class="badge b-mobile">Filter-heavy</span></div>
+  </div>
+  <div class="screen-meta">
+    <div><div class="meta-label">Desktop layout</div><div class="meta-row">Filterable table + stats header. Stats header: 4 mini cards (Total / Critical / High / Open). Table columns: Severity dot, Bug ID, Title, Reporter, Assignee, Status, Sprint, Created. Sortable columns. Row click opens detail panel (right sidebar panel slides in).</div></div>
+    <div><div class="meta-label">Mobile layout</div><div class="meta-row">Stats header stays (2×2 grid, compact). Table replaced by card list. Filter: horizontal chip row (All / Critical / High / Open / Mine). Sort button top-right (bottom sheet). Bug card: severity border + ID + title + assignee + time. Swipe-left: "Assign to me" + "Close". FAB: "Log Bug" wizard.</span></div>
+  </div>
+  <button class="expand-btn" onclick="toggle('d12',this)">Show interaction + component details ↓</button>
+  <div class="detail" id="d12">
+    <div class="detail-row"><span class="detail-key">Log Bug wizard (mobile)</span><span class="detail-val">3-step bottom sheet. Step 1: Title + Severity (Critical/High/Medium/Low — large tap target buttons, not a dropdown). Step 2: Description (textarea) + Steps to Reproduce (numbered text inputs, "+ Add step" button). Step 3: Screenshot attachment (tap to open camera/gallery) + Assignee. Submit haptic on success.</span></div>
+    <div class="detail-row"><span class="detail-key">Severity system</span><span class="detail-val">Critical (red) = production down or data loss. High (orange) = major feature broken. Medium (yellow) = significant issue, workaround exists. Low (gray) = cosmetic. These 4 levels and their colors must be consistent across the entire app wherever severity appears.</span></div>
+    <div class="detail-row"><span class="detail-key">Bug detail</span><span class="detail-val">Full-page route (NOT bottom sheet for bugs — they have steps to reproduce, attachments, linked commits which need space). Header: Bug ID + severity badge + status chip. Body: description, steps to reproduce (numbered list), attachments (image thumbnails). Sidebar (desktop): assignee, sprint, linked tickets, activity log.</span></div>
+  </div>
+</div>
+
+<div class="screen" id="s13">
+  <div class="screen-top">
+    <div><div class="screen-name">Releases</div><div class="screen-route">/projects/[id]/releases</div></div>
+    <div class="badges"><span class="badge b-layout">Versioning Timeline</span></div>
+  </div>
+  <div class="screen-meta">
+    <div><div class="meta-label">Desktop layout</div><div class="meta-row">Vertical timeline on left (version milestones). Right: active release detail — version number, release date, included tickets list (with status chips), release notes markdown editor, "Mark as Released" CTA. Past releases collapsed to timeline dots. Draft release always at top.</div></div>
+    <div><div class="meta-label">Mobile layout</div><div class="meta-row">Timeline collapses to a vertical list of release cards. Active/Draft release card: expanded by default (version + date + ticket count + status). Past releases: compact (version + date + "Released" chip). Tap card → full detail sub-page. No inline editing on mobile — view-first.</div></div>
+  </div>
+  <button class="expand-btn" onclick="toggle('d13',this)">Show interaction + component details ↓</button>
+  <div class="detail" id="d13">
+    <div class="detail-row"><span class="detail-key">Release card</span><span class="detail-val">Version number (mono font, large — this is a dev tool, version numbers deserve prominence). Status: Draft / Upcoming / Released. Included tickets: count + type breakdown (N features, N bug fixes, N chores) as mini pills. Release date with countdown if upcoming ("in 5 days").</span></div>
+    <div class="detail-row"><span class="detail-key">Release notes</span><span class="detail-val">Markdown editor (desktop). Auto-generates draft from included ticket titles grouped by type. Edit and publish. Mobile: read-only, rendered markdown. Edit only on desktop.</span></div>
+    <div class="detail-row"><span class="detail-key">Mark as Released</span><span class="detail-val">Confirmation modal: shows included ticket count, asks to confirm version string. On confirm: all included tickets archived from active views, release entry sealed (no more edits), confetti micro-animation. Haptic on mobile.</span></div>
+  </div>
+</div>
+
+<div class="screen" id="s14">
+  <div class="screen-top">
+    <div><div class="screen-name">Reports / Analytics</div><div class="screen-route">/projects/[id]/reports</div></div>
+    <div class="badges"><span class="badge b-layout">Visual Analytics</span></div>
+  </div>
+  <div class="screen-meta">
+    <div><div class="meta-label">Desktop layout</div><div class="meta-row">Report selector tabs: Velocity / Burndown / Workload / Bug Ratio. Each tab = full-width chart + data table below. Date range picker in top-right. Export (CSV/PNG) button per report. Workload Map: horizontal bar chart per team member (ticket count by type, stacked).</div></div>
+    <div><div class="meta-label">Mobile layout</div><div class="meta-row">Tabs become a horizontal scrollable chip row. Charts are NOT full-size: each shows a compact version (reduced height, simplified labels). "Full view" button per chart → opens chart in a full-screen modal landscape-optimized. Data tables hidden by default ("Show data ↓" expandable).</div></div>
+  </div>
+  <button class="expand-btn" onclick="toggle('d14',this)">Show interaction + component details ↓</button>
+  <div class="detail" id="d14">
+    <div class="detail-row"><span class="detail-key">AI Diagnostics panel</span><span class="detail-val">Persistent panel at bottom of Reports (all tabs). Shows: Bug ratio health score (0-100), bottleneck detection ("Code Review column has 7 tickets — possible bottleneck"), sprint prediction ("At current velocity, sprint will complete in ~3 days"). Generated via Claude API. Tap "Explain this ↗" → opens AI chat sidebar.</span></div>
+    <div class="detail-row"><span class="detail-key">Velocity chart</span><span class="detail-val">Bar chart (last 8 sprints). Each bar: height = completed points. Hover/tap: tooltip shows sprint name + points completed + completion %. Rolling average line overlaid. Color: bars are accent color, average line is muted dashed.</span></div>
+    <div class="detail-row"><span class="detail-key">Workload map</span><span class="detail-val">Horizontal stacked bar per team member. Segments: Features (blue) / Bugs (red) / Chores (gray). Total count shown at end. Sorted by total descending. Identifies uneven workload distribution visually.</span></div>
+  </div>
+</div>
+
+<div class="screen" id="s15">
+  <div class="screen-top">
+    <div><div class="screen-name">Project Team</div><div class="screen-route">/projects/[id]/team</div></div>
+    <div class="badges"><span class="badge b-layout">Roster View</span></div>
+  </div>
+  <div class="screen-meta">
+    <div><div class="meta-label">Desktop layout</div><div class="meta-row">Grid of member cards (3-col). Each card: avatar + name + role + ticket count this sprint + workload bar (% capacity used). "Manage Members" button (opens global /team in a modal, filtered to this project). Project Lead highlighted with a crown badge.</div></div>
+    <div><div class="meta-label">Mobile layout</div><div class="meta-row">Single column list. Member row: avatar + name + role badge + "N tickets" pill. Tap → opens member profile bottom sheet (this sprint's assigned tickets as a list). Workload bar not shown — just the ticket count number.</div></div>
+  </div>
+  <button class="expand-btn" onclick="toggle('d15',this)">Show interaction + component details ↓</button>
+  <div class="detail" id="d15">
+    <div class="detail-row"><span class="detail-key">Member profile sheet</span><span class="detail-val">Bottom sheet. Avatar + name + role. This sprint: N tickets assigned, N completed. List of their current assigned tickets (mini ticket cards: ID + title + status chip). "Reassign a ticket" quick action at bottom. Useful for standups — "what is Rahul working on?" answered in 2 taps.</span></div>
+    <div class="detail-row"><span class="detail-key">Capacity bar</span><span class="detail-val">Desktop only. Calculated: (assigned story points / declared weekly capacity) × 100. Green 0-70%, Amber 70-90%, Red 90%+. Declared capacity set per member in project settings. Not surfaced on mobile — cognitive overhead not worth it on glance view.</span></div>
+  </div>
+</div>
+
+<div style="margin-top:20px;padding:14px 16px;background:var(--color-background-secondary);border-radius:var(--border-radius-lg);border:.5px solid var(--color-border-tertiary)">
+  <p style="font-size:13px;color:var(--color-text-secondary);line-height:1.6;margin-bottom:10px">15 screens mapped. Questions on any screen's interaction model, component spec, or mobile strategy?</p>
+  <button class="ask-btn" onclick="sendPrompt('Deep dive on the Kanban board mobile interaction — column focus mode, swipe gestures, and ticket detail bottom sheet spec')">Deep dive: Kanban mobile ↗</button>
+  <button class="ask-btn" style="margin-left:8px" onclick="sendPrompt('How should context switching work — going from Global to a Project workspace and back?')">Context switching flow ↗</button>
+  <button class="ask-btn" style="margin-left:8px" onclick="sendPrompt('Give me the full shared component library spec — TopBar, BottomNav, BottomSheet, TicketCard, StatusChip, PriorityBadge')">Shared component spec ↗</button>
+</div>
+</div>
+
+<script>
+function toggle(id, btn) {
+  const el = document.getElementById(id);
+  const open = el.classList.toggle('open');
+  btn.textContent = open ? 'Hide details ↑' : 'Show interaction + component details ↓';
+}
+</script>

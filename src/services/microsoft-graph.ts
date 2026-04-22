@@ -28,6 +28,8 @@ async function graphFetch(endpoint: string, silent: boolean = false) {
     ? endpoint.replace("https://graph.microsoft.com/v1.0", "/microsoft-graph/v1.0")
     : `/microsoft-graph/v1.0${endpoint}`;
   
+  if (!silent) console.log(`[MS Graph] Requesting: ${endpoint}`);
+
   const response = await fetch(url, {
     headers: {
       Authorization: `Bearer ${token}`,
@@ -45,6 +47,7 @@ async function graphFetch(endpoint: string, silent: boolean = false) {
   }
 
   const data = await response.json();
+  if (!silent) console.log(`[MS Graph] SUCCESS for ${endpoint}. Received ${data.value ? data.value.length + ' items' : 'object'}.`);
   return data;
 }
 
@@ -570,13 +573,36 @@ export const fetchGraphUsers = async (): Promise<GraphUser[]> => {
   }
 };
 
-export const fetchDirectoryAudits = async (nextLink?: string): Promise<{ value: any[], nextLink?: string }> => {
+/**
+ * Fetches directory audit logs from Microsoft Graph.
+ * Max $top for audit logs is 999 per Graph API docs.
+ * filterFrom / filterTo are ISO 8601 date-time strings (e.g. '2024-04-01T00:00:00Z').
+ */
+export const fetchDirectoryAudits = async (
+  nextLink?: string,
+  filterFrom?: string,
+  filterTo?: string,
+): Promise<{ value: any[], nextLink?: string }> => {
   try {
-    const url = nextLink ? nextLink : "/auditLogs/directoryAudits?$top=30";
+    let url: string;
+    if (nextLink) {
+      url = nextLink;
+    } else {
+      const filters: string[] = [];
+      if (filterFrom) filters.push(`activityDateTime ge ${filterFrom}`);
+      if (filterTo)   filters.push(`activityDateTime le ${filterTo}`);
+
+      const filterClause = filters.length > 0
+        ? `&$filter=${encodeURIComponent(filters.join(" and "))}`
+        : "";
+
+      url = `/auditLogs/directoryAudits?$top=999&$orderby=activityDateTime desc${filterClause}`;
+    }
+
     const data = await graphFetch(url);
     const value = data.value || [];
 
-    // Sync to persistent audit cache
+    // Background sync to persistent audit cache
     if (value.length > 0) {
       dbSyncService.syncModuleItems('SYSTEM_DIRECTORY', 'audit_log', value);
     }
@@ -590,3 +616,4 @@ export const fetchDirectoryAudits = async (nextLink?: string): Promise<{ value: 
     return { value: [] };
   }
 };
+

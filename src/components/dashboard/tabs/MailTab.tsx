@@ -47,6 +47,7 @@ interface Props {
   nextLink?: string;
   onLoadMore?: (newEmails: Email[], newNextLink?: string) => void;
   userEmail: string;
+  isLoading?: boolean;
 }
 
 // Add global type for the cross-frame download handler
@@ -62,10 +63,11 @@ const formatFileSize = (bytes: number) => {
   return `${(bytes / 1048576).toFixed(1)} MB`;
 };
 
-const MailTab = ({ emails, totalEmails, nextLink, onLoadMore, userEmail }: Props) => {
+const MailTab = ({ emails, totalEmails, nextLink, onLoadMore, userEmail, isLoading }: Props) => {
+  console.log(`[MailTab] Rendered with ${emails?.length} emails for ${userEmail}`);
   const [filter, setFilter] = useState("");
   const [activeTab, setActiveTab] = useState("all");
-  const [selectedEmail, setSelectedEmail] = useState<Email | null>(emails[0] || null);
+  const [selectedEmail, setSelectedEmail] = useState<Email | null>(null);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
   const [loadingAttachments, setLoadingAttachments] = useState(false);
   const [isSearching, setIsSearching] = useState(false);
@@ -109,6 +111,7 @@ const MailTab = ({ emails, totalEmails, nextLink, onLoadMore, userEmail }: Props
 
   useEffect(() => {
     if (!isMobile && !selectedEmail && emails.length > 0) {
+      console.log(`[MailTab] Auto-selecting first email: ${emails[0].subject}`);
       setSelectedEmail(emails[0]);
     }
   }, [emails, selectedEmail, isMobile]);
@@ -144,6 +147,9 @@ const MailTab = ({ emails, totalEmails, nextLink, onLoadMore, userEmail }: Props
         content = content.replace(regex, dataUrl);
       }
     });
+
+    // Strip &nbsp; artifacts and normalization
+    content = content.replace(/&nbsp;/g, " ");
 
     const parser = new DOMParser();
     const doc = parser.parseFromString(content, "text/html");
@@ -241,13 +247,21 @@ const MailTab = ({ emails, totalEmails, nextLink, onLoadMore, userEmail }: Props
 
       <ScrollArea className="flex-1">
         <div className="flex flex-col gap-1 p-2">
-          {isSearching && (
-            <div className="flex items-center justify-center py-10 gap-2 opacity-50">
-              <Loader2 className="h-4 w-4 animate-spin" />
-              <span className="text-xs font-medium">Searching...</span>
+          {(isLoading || isSearching) && (
+            <div className="space-y-4 p-4">
+              {[1, 2, 3].map((i) => (
+                <div key={i} className="space-y-2 animate-pulse">
+                  <div className="flex items-center justify-between">
+                    <div className="h-4 w-24 bg-muted rounded" />
+                    <div className="h-3 w-12 bg-muted rounded" />
+                  </div>
+                  <div className="h-3 w-full bg-muted/60 rounded" />
+                  <div className="h-3 w-2/3 bg-muted/40 rounded" />
+                </div>
+              ))}
             </div>
           )}
-          {!isSearching && displayEmails.map((email, idx) => (
+          {!isLoading && !isSearching && displayEmails.map((email, idx) => (
             <button
               key={`${email.id}-${idx}`}
               onClick={() => {
@@ -262,24 +276,24 @@ const MailTab = ({ emails, totalEmails, nextLink, onLoadMore, userEmail }: Props
               <div className="flex w-full flex-col gap-1">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
-                    <span className={cn("text-sm transition-all", !email.isRead ? "font-bold" : "font-medium")}>
+                    <span className={cn("text-sm transition-all", !email.isRead ? "font-black" : "font-bold text-foreground/80")}>
                       {email.from?.emailAddress?.name || "System"}
                     </span>
                     {email.hasAttachments && <Paperclip className="h-3 w-3 text-muted-foreground/50" />}
-                    {!email.isRead && <span className="h-2 w-2 rounded-full bg-primary" />}
+                    {!email.isRead && <span className="h-2 w-2 rounded-full bg-primary shadow-[0_0_8px_rgba(var(--primary),0.5)]" />}
                   </div>
-                  <span className="text-[10px] text-muted-foreground whitespace-nowrap">
+                  <span className="text-[10px] text-muted-foreground whitespace-nowrap font-medium">
                     {email.receivedDateTime ? formatDistanceToNow(new Date(email.receivedDateTime), { addSuffix: true }) : ""}
                   </span>
                 </div>
-                <div className="text-xs font-semibold line-clamp-1">{email.subject}</div>
+                <div className="text-xs font-medium text-foreground/70 line-clamp-1 tracking-tight">{email.subject}</div>
               </div>
-              <div className="line-clamp-2 text-[11px] text-muted-foreground opacity-70">
+              <div className="line-clamp-1 text-[11px] text-muted-foreground/60">
                 {getSnippet(email.body?.content)}
               </div>
             </button>
           ))}
-          {!isSearching && displayEmails.length === 0 && (
+          {!isLoading && !isSearching && displayEmails.length === 0 && (
             <div className="flex flex-col items-center justify-center py-20 opacity-30 text-center">
               <MailIcon className="h-10 w-10 mb-2" />
               <p className="text-sm font-medium">No messages</p>
@@ -344,9 +358,16 @@ const MailTab = ({ emails, totalEmails, nextLink, onLoadMore, userEmail }: Props
                     className="w-full h-[600px] border-none" 
                     srcDoc={`
                       <style>
-                        body { font-family: sans-serif; color: #333; line-height: 1.5; padding: 10px; margin: 0; }
-                        img { max-width: 100%; height: auto; }
-                        pre { white-space: pre-wrap; word-wrap: break-word; }
+                        body { 
+                          font-family: 'Inter', sans-serif; 
+                          color: #1a1a1a; 
+                          line-height: 1.6; 
+                          padding: 1.25rem; 
+                          margin: 0; 
+                          background: #ffffff;
+                        }
+                        img { max-width: 100%; height: auto; border-radius: 8px; }
+                        pre { white-space: pre-wrap; word-wrap: break-word; background: #f4f4f4; padding: 10px; border-radius: 4px; }
                       </style>
                       ${processedBody}
                     `}
