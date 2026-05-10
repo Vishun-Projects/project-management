@@ -107,6 +107,10 @@ export const dbSyncService = {
                userPrincipalName: data.email, // Standardized 
                createdDateTime: data.created_at,
                manager: data.manager_name ? { displayName: data.manager_name, mail: "" } : null,
+               chatBackgroundImg: data.chat_background_image,
+               chatBgSettings: typeof data.chat_background_settings === 'string' 
+                 ? JSON.parse(data.chat_background_settings) 
+                 : (data.chat_background_settings || {}),
              };
           }
         }
@@ -228,6 +232,78 @@ export const dbSyncService = {
       if (!(e instanceof TypeError && e.message.includes("fetch"))) {
         console.error("MySQL Sync process write execution failed:", e);
       }
+    }
+  },
+
+  /**
+   * Updates user specific chat settings in the database
+   */
+  async updateChatSettings(azureId: string, settings: { chatBackgroundImage: string | null; chatBgSettings: any }): Promise<boolean> {
+    if (!await checkServerHealth()) return false;
+    try {
+      const response = await fetch(`${API_BASE_URL}/users/${azureId}/chat-settings`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(settings)
+      });
+      return response.ok;
+    } catch (e) {
+      console.error("Failed to update chat settings in MySQL:", e);
+      return false;
+    }
+  },
+
+  /**
+   * Syncs a list of devices to the wp_data_devices table
+   */
+  async syncDevices(devices: any[]): Promise<void> {
+    if (!await checkServerHealth()) return;
+    try {
+      if (!devices || devices.length === 0) return;
+      
+      const response = await fetch(`${API_BASE_URL}/devices/sync`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ devices })
+      });
+      
+      if (!response.ok) {
+        console.error("Failed to sync devices to MySQL");
+      }
+    } catch (e) {
+      console.error("MySQL Devices Sync failed:", e);
+    }
+  },
+
+  /**
+   * Fetches all cached devices from the wp_data_devices table
+   */
+  async fetchAllCachedDevices(): Promise<any[]> {
+    if (!await checkServerHealth()) return [];
+    try {
+      const response = await fetch(`${API_BASE_URL}/devices`);
+      if (!response.ok) return [];
+      const data = await response.json();
+      
+      // Map SQL schema back to GraphDevice format
+      return data.map((d: any) => ({
+        id: d.id,
+        deviceId: d.device_id,
+        displayName: d.display_name,
+        operatingSystem: d.os,
+        operatingSystemVersion: d.os_version,
+        trustType: d.trust_type,
+        approximateLastSignInDateTime: d.last_signin,
+        complianceState: d.compliance_state,
+        isManaged: Boolean(d.is_managed),
+        isCompliant: Boolean(d.is_compliant),
+        manufacturer: d.manufacturer,
+        model: d.model,
+        synced_at: d.synced_at
+      }));
+    } catch (e) {
+      console.error("Failed to fetch cached devices:", e);
+      return [];
     }
   }
 };

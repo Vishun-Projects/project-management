@@ -252,9 +252,6 @@ export const downloadAttachment = async (attachment: EmailAttachment) => {
   }
 };
 
-
-import { dbSyncService } from "@/services/db-sync";
-
 export const fetchCoreProfile = async (email: string): Promise<GraphUser> => {
   let user: GraphUser;
   
@@ -272,9 +269,6 @@ export const fetchCoreProfile = async (email: string): Promise<GraphUser> => {
       throw error; // Re-throw if search find nothing
     }
   }
-  
-  // Background Cache the user profile
-  dbSyncService.upsertAzureUser(user);
 
   try {
     const managerData = await graphFetch(`/users/${user.id}/manager`, true);
@@ -602,11 +596,6 @@ export const fetchDirectoryAudits = async (
     const data = await graphFetch(url);
     const value = data.value || [];
 
-    // Background sync to persistent audit cache
-    if (value.length > 0) {
-      dbSyncService.syncModuleItems('SYSTEM_DIRECTORY', 'audit_log', value);
-    }
-
     return {
       value,
       nextLink: data["@odata.nextLink"]
@@ -614,6 +603,367 @@ export const fetchDirectoryAudits = async (
   } catch (error) {
     console.error("Error fetching Audit Logs:", error);
     return { value: [] };
+  }
+};
+
+export const sendGraphMail = async (fromEmail: string, toEmail: string, subject: string, body: string, options: { saveToSentItems?: boolean } = {}) => {
+  const token = await getAccessToken();
+  const url = `/microsoft-graph/v1.0/users/${fromEmail}/sendMail`;
+
+  // Preserve line breaks for raw body delivery
+  const htmlBody = body.replace(/\n/g, "<br>");
+
+  const payload = {
+    message: {
+      subject: subject,
+      body: {
+        contentType: "HTML",
+        content: htmlBody,
+      },
+      toRecipients: [
+        {
+          emailAddress: {
+            address: toEmail,
+          },
+        },
+      ],
+    },
+    saveToSentItems: options.saveToSentItems !== undefined ? options.saveToSentItems.toString() : "false",
+  };
+
+  const response = await fetch(url, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(payload),
+  });
+
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    throw new Error(errorData.error?.message || `Graph API error: ${response.statusText}`);
+  }
+
+  return true;
+};
+
+export const scanChatHistory = async (email: string, chatId: string, query: string, maxPages: number = 5): Promise<any[]> => {
+  let messages: any[] = [];
+  let currentNextLink: string | undefined = `/users/${email}/chats/${chatId}/messages?$top=50`;
+  let pagesProcessed = 0;
+  const lowercaseQuery = query.toLowerCase();
+
+  try {
+    while (currentNextLink && pagesProcessed < maxPages) {
+      const data = await fetchChatMessages(email, chatId, currentNextLink);
+      
+      const matches = data.messages.filter((msg: any) => 
+        msg.content.toLowerCase().includes(lowercaseQuery) || 
+        msg.senderName.toLowerCase().includes(lowercaseQuery)
+      );
+      
+      messages = [...messages, ...matches];
+      currentNextLink = data.nextLink;
+      pagesProcessed++;
+      
+      // If we already found a good number of results, we can stop early to be responsive
+      if (messages.length >= 20) break;
+    }
+    
+    return messages;
+  } catch (error) {
+    console.error("History scan failed:", error);
+    throw error;
+  }
+};
+
+export const fetchDevices = async (): Promise<any[]> => {
+  try {
+    let allDevices: any[] = [];
+    let endpoint: string | undefined = "/devices?$top=100&$select=id,displayName,deviceId,operatingSystem,operatingSystemVersion,model,manufacturer,isManaged,isCompliant,approximateLastSignInDateTime,accountEnabled,trustType,complianceState";
+    
+    while (endpoint) {
+      const data = await graphFetch(endpoint);
+      if (data.value) {
+        allDevices = [...allDevices, ...data.value];
+      }
+      endpoint = data["@odata.nextLink"];
+    }
+    
+    return allDevices;
+  } catch (error) {
+    console.error("Error fetching devices list:", error);
+    return [];
+  }
+};
+
+export const fetchDirectoryRoles = async (): Promise<any[]> => {
+  try {
+    const data = await graphFetch("/directoryRoles?$select=id,displayName,description,roleTemplateId");
+    return data.value || [];
+  } catch (error) {
+    console.error("Error fetching directory roles:", error);
+    return [];
+  }
+};
+
+export const fetchRoleDefinitions = async (): Promise<any[]> => {
+  try {
+    // Fetches all available directory roles, not just activated ones
+    const data = await graphFetch("/roleManagement/directory/roleDefinitions?$select=id,displayName,description");
+    return data.value || [];
+  } catch (error) {
+    console.error("Error fetching role definitions:", error);
+    return [];
+  }
+};
+
+export const fetchTeamChannels = async (teamId: string) => {
+  const data = await graphFetch(`/teams/${teamId}/channels?$select=id,displayName,description`);
+  return data.value.map((c: any) => ({
+    id: c.id,
+    displayName: c.displayName,
+    description: c.description,
+  }));
+};
+
+export const fetchChannelMessages = async (teamId: string, channelId: string, nextLink?: string) => {
+  const endpoint = nextLink || `/teams/${teamId}/channels/${channelId}/messages?$top=20`;
+  const data = await graphFetch(endpoint);
+  
+  const messages = data.value.map((m: any) => {
+    let content = stripHtml(m.body?.content || "");
+    
+    // Handle System Messages (Event Details)
+    if (!content && m.eventDetail) {
+      const detail = m.eventDetail;
+      const type = detail["@odata.type"] || "";
+      
+      if (type.includes("membersAdded")) {
+        content = "Members were added to the channel.";
+      } else if (type.includes("membersDeleted")) {
+        content = "Members were removed from the channel.";
+      } else if (type.includes("channelRenamed")) {
+        content = `Channel was renamed to: ${detail.channelDisplayName}`;
+      } else if (type.includes("channelAdded")) {
+        content = "Channel was created.";
+      } else if (type.includes("tabUpdated")) {
+        content = "A tab was updated.";
+      } else {
+        content = "System Event";
+      }
+    }
+
+    // Final fallback for blank messages
+    if (!content && !m.attachments?.length) {
+      content = "Message content unavailable";
+    }
+
+    return {
+      id: m.id,
+      senderName: m.from?.user?.displayName || "System",
+      content,
+      createdDateTime: m.createdDateTime,
+      attachments: [
+        ...(m.attachments || []).map((a: any) => ({
+          id: a.id,
+          contentType: a.contentType,
+          contentUrl: a.contentUrl,
+          name: a.name,
+        })),
+        // Detect hosted content (inline images) in channel messages
+        ...(m.body?.content?.matchAll(/src="https:\/\/graph\.microsoft\.com\/v1\.0\/teams\/([^\/]+)\/channels\/([^\/]+)\/messages\/([^\/]+)\/hostedContents\/([^\/]+)\/\$value"/g) || []).map((match: any) => ({
+          id: match[4],
+          contentType: "image/hosted",
+          contentUrl: match[0].split('"')[1], 
+          name: "Inline Image",
+          isHosted: true,
+          hostedInfo: {
+            teamId: match[1],
+            channelId: match[2],
+            messageId: match[3],
+            contentId: match[4]
+          }
+        }))
+      ],
+    };
+  });
+
+  return {
+    messages,
+    nextLink: data["@odata.nextLink"],
+  };
+};
+
+export const fetchChannelHostedContent = async (teamId: string, channelId: string, messageId: string, contentId: string) => {
+  const token = await getAccessToken();
+  const url = `/microsoft-graph/v1.0/teams/${teamId}/channels/${channelId}/messages/${messageId}/hostedContents/${contentId}/$value`;
+  
+  const response = await fetch(url, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+
+  if (!response.ok) return null;
+  const blob = await response.blob();
+  return URL.createObjectURL(blob);
+};
+
+export const fetchRoleMembers = async (roleId: string): Promise<any[]> => {
+  try {
+    const data = await graphFetch(`/directoryRoles/${roleId}/members?$select=id,displayName,mail,userPrincipalName`);
+    return data.value || [];
+  } catch (error) {
+    console.error(`Error fetching members for role ${roleId}:`, error);
+    return [];
+  }
+};
+
+export const assignRoleToUser = async (roleId: string, userId: string): Promise<boolean> => {
+  const token = await getAccessToken();
+  
+  let roleDefinitionId = roleId;
+  let isLegacy = false;
+
+  if (!roleId.startsWith("definition:")) {
+    try {
+      const roleResp = await fetch(`/microsoft-graph/v1.0/directoryRoles/${roleId}`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      if (roleResp.ok) {
+        const roleData = await roleResp.json();
+        roleDefinitionId = roleData.roleTemplateId;
+      } else {
+        isLegacy = true; 
+      }
+    } catch (e) {
+      isLegacy = true;
+    }
+  } else {
+    roleDefinitionId = roleId.replace("definition:", "");
+  }
+
+  if (roleDefinitionId && !isLegacy) {
+    try {
+      const payload = {
+        "@odata.type": "#microsoft.graph.unifiedRoleAssignment",
+        "roleDefinitionId": roleDefinitionId,
+        "principalId": userId,
+        "directoryScopeId": "/"
+      };
+      
+      const response = await fetch(`/microsoft-graph/v1.0/roleManagement/directory/roleAssignments`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(payload),
+      });
+
+      if (response.ok) return true;
+      
+      const errorData = await response.json().catch(() => ({}));
+      if (response.status === 403) {
+        throw new Error(`Insufficient Privileges: Your Azure App Registration is missing the 'RoleManagement.ReadWrite.Directory' Application permission. Please grant this and apply Admin Consent.`);
+      }
+      throw new Error(errorData.error?.message || `Graph API error: ${response.statusText}`);
+    } catch (e: any) {
+      if (e.message.includes("Insufficient Privileges")) throw e;
+      console.warn("Unified role assignment failed, falling back to legacy endpoint", e);
+    }
+  }
+
+  const cleanRoleId = roleId.startsWith("definition:") ? roleId.replace("definition:", "") : roleId;
+  const url = `/microsoft-graph/v1.0/directoryRoles/${cleanRoleId}/members/$ref`;
+  const payload = {
+    "@odata.id": `https://graph.microsoft.com/v1.0/directoryObjects/${userId}`
+  };
+
+  const response = await fetch(url, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(payload),
+  });
+
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    if (response.status === 403) {
+      throw new Error(`Insufficient Privileges: Azure App requires 'RoleManagement.ReadWrite.Directory' or 'Directory.ReadWrite.All' Application permissions.`);
+    }
+    throw new Error(errorData.error?.message || `Graph API error: ${response.statusText}`);
+  }
+
+  return true;
+};
+
+export const removeRoleFromUser = async (roleId: string, userId: string): Promise<boolean> => {
+  const token = await getAccessToken();
+
+  try {
+    const roleResp = await fetch(`/microsoft-graph/v1.0/directoryRoles/${roleId}`, {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+    const roleData = await roleResp.json();
+    const roleTemplateId = roleData.roleTemplateId;
+
+    if (roleTemplateId) {
+      const assignmentsResp = await fetch(`/microsoft-graph/v1.0/roleManagement/directory/roleAssignments?$filter=principalId eq '${userId}' and roleDefinitionId eq '${roleTemplateId}'`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      const assignmentsData = await assignmentsResp.json();
+      
+      if (assignmentsData && assignmentsData.value && assignmentsData.value.length > 0) {
+        const assignmentId = assignmentsData.value[0].id;
+        
+        const delResp = await fetch(`/microsoft-graph/v1.0/roleManagement/directory/roleAssignments/${assignmentId}`, {
+          method: "DELETE",
+          headers: { Authorization: `Bearer ${token}` }
+        });
+        
+        if (delResp.ok) return true;
+        
+        if (delResp.status === 403) {
+          throw new Error(`Insufficient Privileges: Your Azure App Registration is missing the 'RoleManagement.ReadWrite.Directory' Application permission.`);
+        }
+      }
+    }
+  } catch (e: any) {
+    if (e.message.includes("Insufficient Privileges")) throw e;
+    console.warn("Unified role assignment removal failed, falling back to directoryRoles endpoint", e);
+  }
+
+  const url = `/microsoft-graph/v1.0/directoryRoles/${roleId}/members/${userId}/$ref`;
+
+  const response = await fetch(url, {
+    method: "DELETE",
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  });
+
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    if (response.status === 403) {
+      throw new Error(`Insufficient Privileges: Azure App requires 'RoleManagement.ReadWrite.Directory' or 'Directory.ReadWrite.All' Application permissions.`);
+    }
+    throw new Error(errorData.error?.message || `Graph API error: ${response.statusText}`);
+  }
+
+  return true;
+};
+
+export const fetchUserRoles = async (userId: string): Promise<any[]> => {
+  try {
+    const data = await graphFetch(`/users/${userId}/memberOf?$select=id,displayName,@odata.type`);
+    const memberships = data.value || [];
+    return memberships.filter((m: any) => m["@odata.type"] === "#microsoft.graph.directoryRole");
+  } catch (error) {
+    console.error(`Error fetching roles for user ${userId}:`, error);
+    return [];
   }
 };
 

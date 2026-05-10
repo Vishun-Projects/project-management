@@ -54,6 +54,8 @@ const AuditLogDialog = dynamic(() => import("@/components/dashboard/AuditLogDial
 const CalendarTab = dynamic(() => import("@/components/dashboard/tabs/CalendarTab"), { ssr: false });
 const PermissionsTab = dynamic(() => import("@/components/dashboard/tabs/PermissionsTab"), { ssr: false });
 const UsersTable = dynamic(() => import("@/components/dashboard/UsersTable"), { ssr: false });
+const ChannelsTab = dynamic(() => import("@/components/dashboard/tabs/ChannelsTab"), { ssr: false });
+const SendMailTab = dynamic(() => import("@/components/dashboard/tabs/SendMailTab"), { ssr: false });
 
 // Pulse components from refactored MonitoringTab
 import { 
@@ -303,8 +305,10 @@ export function EnterpriseHub() {
     { id: 'mail', label: 'Mail' },
     { id: 'calendar', label: 'Calendar' },
     { id: 'teams', label: 'Teams' },
+    { id: 'channels', label: 'Channels' },
     { id: 'files', label: 'Files' },
-    { id: 'permissions', label: 'Permissions' }
+    { id: 'permissions', label: 'Permissions' },
+    { id: 'send-mail', label: 'Send Mail' }
   ];
 
   const activeTabsList = userData ? userTabs : hubTabs;
@@ -459,6 +463,13 @@ export function EnterpriseHub() {
                     />
                   </TabsContent>
                   
+                  <TabsContent value="channels" className="m-0 outline-none">
+                    <ChannelsTab 
+                      teams={userData.teams} 
+                      user={userData.user} 
+                    />
+                  </TabsContent>
+                  
                   <TabsContent value="files" className="m-0 outline-none">
                     <FilesTab 
                       files={userData.files} 
@@ -469,6 +480,13 @@ export function EnterpriseHub() {
                   
                   <TabsContent value="permissions" className="m-0 outline-none">
                     <PermissionsTab memberships={userData.memberships} />
+                  </TabsContent>
+
+                  <TabsContent value="send-mail" className="m-0 outline-none">
+                    <SendMailTab 
+                      directoryUsers={directoryUsers} 
+                      currentUserEmail={userData.user.mail} 
+                    />
                   </TabsContent>
                 </div>
               </>

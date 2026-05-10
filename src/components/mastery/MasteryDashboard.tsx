@@ -93,7 +93,12 @@ export function MasteryDashboard() {
               { id: 'library', label: 'The Library' },
               { id: 'talking', label: 'Talking' },
               { id: 'nitin', label: "Manager's rules" },
-              { id: 'doing', label: 'Doing' }
+              { id: 'doing', label: 'Doing' },
+              { id: 'blueprint', label: '24-Month Plan' },
+              { id: 'people', label: 'People Map' },
+              { id: 'playbook', label: 'Playbook' },
+              { id: 'timeline', label: 'Timeline' },
+              { id: 'visa', label: 'Exit Routes' }
             ].map(tab => (
               <TabsTrigger 
                 key={tab.id}
@@ -291,6 +296,124 @@ export function MasteryDashboard() {
                ].map((step, i) => (
                  <ListRow key={i} number={String(i+1).padStart(2, '0')} title={`Step ${i+1}`} desc={step} />
                ))}
+            </ListContainer>
+          </div>
+        </TabsContent>
+
+        <TabsContent value="blueprint" className="mt-0 outline-none space-y-12">
+          <div className="animate-in fade-in duration-500">
+            <SectionLabel>24-Month Plan</SectionLabel>
+            <PrincipleQuote 
+              title="Don't drift. Build the web that makes them keep you."
+              desc="Western Refrigeration isn't just a job. It's a 2-year door into Hoshizaki's global network. Every week either adds a thread to the web — or wastes a move."
+            />
+            
+            <SectionLabel>The mindset</SectionLabel>
+            <ConceptGrid cols={3}>
+              <ConceptCard label="Frame" title="Not a tracking app" desc="You're buying access to IFS Cloud, CargoFL, Azure Sphere, and the Japanese board." />
+              <ConceptCard label="Currency" title="Rupees saved" desc="Code is cheap. Talk in rupees saved, callbacks avoided. That reaches Parmeet Singh." />
+              <ConceptCard label="Posture" title="Trust first" desc="Make Sunil look brilliant for 60 days before you ship anything ambitious." />
+            </ConceptGrid>
+
+            <SectionLabel>What to do: This week, this month</SectionLabel>
+            <ListContainer>
+              <ListRow number="01" title="Day 1–14: Shadow" desc="Go on one real field visit. Watch a technician. Don't open the editor. Skip this and the app you build will be ignored." />
+              <ListRow number="02" title="Week 3–8: FSM v1" desc="Ship FSM v1, offline-first. SQLite + sync. Ugly is fine. Adoption builds the trust." />
+              <ListRow number="03" title="Month 2: Private Ledger" desc="Open a private spreadsheet. Log every rupee saved. This file wins a 30–40% hike." />
+              <ListRow number="04" title="Month 4: JLPT N4" desc="Start JLPT N4. 30 minutes a day. N4 → N3 → N2 takes 18 months. Start later and Japan closes." />
+            </ListContainer>
+          </div>
+        </TabsContent>
+
+        <TabsContent value="people" className="mt-0 outline-none space-y-12">
+          <div className="animate-in fade-in duration-500">
+            <SectionLabel>People Map</SectionLabel>
+            <PrincipleQuote 
+              title="Know their motive. Know their ego. Hand them the right thing."
+              desc="Office politics is not a side quest — it is the game. Code is just the prop."
+            />
+            
+            <SectionLabel>The Key Players</SectionLabel>
+            <ListContainer>
+              <ListRow number="01" title="Sunil Sawant — Manager" desc="Never upstage. Pitch every idea in private, framed as his. Avoid going around him." badge="Assumed" />
+              <ListRow number="02" title="Vishwanath Shetty — DGM IT" desc="Make IT look like an efficiency driver. Hand him board-ready metrics. Avoid tech-speak." badge="Verified" />
+              <ListRow number="03" title="Parmeet Singh — Director" desc="Build real-time analytics for his iPad. Let the artifact do the asking." badge="Verified" />
+              <ListRow number="04" title="Bhupinder Singh — Founder" desc="Never pitch 'cool'. Translate into eliminated rupees and prevented penalties." badge="Verified" />
+              <ListRow number="05" title="Akira Kamiya & Tatsuya Hirano — Japan Board" desc="Never approach directly. Let your architecture (IFS Cloud integration) do the talking." badge="Verified" />
+              <ListRow number="06" title="Dinesh W. — Mfg Engineering" desc="Quietly pull CargoFL TMS data. A unified dashboard makes you the central orchestrator." badge="Verified" />
+            </ListContainer>
+          </div>
+        </TabsContent>
+
+        <TabsContent value="playbook" className="mt-0 outline-none space-y-12">
+          <div className="animate-in fade-in duration-500">
+            <SectionLabel>Playbook</SectionLabel>
+            <PrincipleQuote 
+              title="Seven nodes. Five forks. One chain."
+              desc="Each node unlocks the next. Each fork has a cheap path and a costly one. Nemawashi: quietly lay the roots."
+            />
+            
+            <SectionLabel>The Leverage Web</SectionLabel>
+            <ConceptGrid cols={3}>
+              <ConceptCard label="N01" title="FSM app" desc="Offline-first. Unlocks manager alliance." />
+              <ConceptCard label="N02" title="Export automation" desc="Deliver before anyone asks. Unlocks logistics visibility." />
+              <ConceptCard label="N03" title="IFS Cloud ERP bridge" desc="Be the only person who maps Indian data. Unlocks L-1B / HSP." />
+              <ConceptCard label="N06" title="Savings dossier" desc="Track every rupee. Unlocks 30–40% hike." />
+              <ConceptCard label="N07" title="JLPT N2 + HSP" desc="70+ pts = visa near-guaranteed. Unlocks Japan transfer." />
+            </ConceptGrid>
+
+            <SectionLabel>Decision Logic (If-Else)</SectionLabel>
+            <ListContainer>
+              <ListRow number="01" title="FSM gets real adoption by Month 3" desc="THEN: Autonomy unlocked. ELSE: Stuck in 10-18% hike trap." />
+              <ListRow number="02" title="Export automation delivered by Month 6" desc="THEN: Logistics/Sales know your name. ELSE: Invisible to business leadership." />
+              <ListRow number="03" title="CargoFL API integrated by Month 8" desc="THEN: You become the central data person. ELSE: Missed low-hanging fruit." />
+              <ListRow number="04" title="JLPT N2 study starts by Month 4" desc="THEN: Japan HSP hits 70+ before age 25. ELSE: 18 months minimum, Japan route closes." />
+              <ListRow number="05" title="IFS Cloud ERP bridge working by Month 20" desc="THEN: L-1B 'specialized knowledge' confirmed. ELSE: No L-1B eligibility." />
+            </ListContainer>
+          </div>
+        </TabsContent>
+
+        <TabsContent value="timeline" className="mt-0 outline-none space-y-12">
+          <div className="animate-in fade-in duration-500">
+            <SectionLabel>Timeline</SectionLabel>
+            <PrincipleQuote 
+              title="Phase by phase. In order. No shortcuts."
+              desc="Salary Truth: Branch hike norms are ~10–18%. Refuse it. Ask for 30–40% based on rupees saved."
+            />
+            
+            <SectionLabel>The 24-Month Plan</SectionLabel>
+            <ListContainer>
+              <ListRow number="01" title="Month 0–2: Observe" desc="Shadow one technician. Map power chain. Identify top 3 pain points." />
+              <ListRow number="02" title="Month 2–5: Build + Trust" desc="FSM v1 offline-first. Make manager look good. Start JLPT N4." />
+              <ListRow number="03" title="Month 5–8: Expand Scope" desc="Export automation unprompted. CargoFL spike. Private IFS Cloud research." />
+              <ListRow number="04" title="Month 8–12: First Ask" desc="Cost-savings dossier complete. Pitch Tech Lead reclassification. Pass N4." />
+              <ListRow number="05" title="Month 12–18: ERP Bridge" desc="Full IFS Cloud ERP bridge documented. Present to Parmeet Singh (rupees saved)." />
+              <ListRow number="06" title="Month 18–22: Lock In" desc="ERP bridge live. L-1B docs ready. Japan HSP points audited. Apply externally." />
+              <ListRow number="07" title="Month 22–24: Exit or Ascend" desc="Formal transfer request (Japan/US/Europe). If denied, external offers in hand." />
+            </ListContainer>
+          </div>
+        </TabsContent>
+
+        <TabsContent value="visa" className="mt-0 outline-none space-y-12">
+          <div className="animate-in fade-in duration-500">
+            <SectionLabel>Exit Routes</SectionLabel>
+            <PrincipleQuote 
+              title="Three legal doors. Pick the one your work has already opened."
+              desc="An internal transfer is always cleaner than self-applying externally. Build the architecture that forces the company to move you, instead of begging to leave."
+            />
+            
+            <SectionLabel>US L-1B vs Japan HSP</SectionLabel>
+            <ConceptGrid cols={2}>
+              <ConceptCard label="US L-1B" title="Eligibility" desc="12 months continuous employment. Demonstrate specialized knowledge." />
+              <ConceptCard label="Japan HSP" title="Eligibility" desc="70+ points. Bachelor's (10) + Under 30 (15) + JLPT N2 (10) + Salary (10-40) + Exp (5-15)." />
+              <ConceptCard label="US L-1B" title="PR Path" desc="L-1B max 5 years. EB-1C green card via L-1A upgrade." />
+              <ConceptCard label="Japan HSP" title="PR Path" desc="70 pts → 5-year stay. 80+ pts → PR in 1 year. Most transparent system." />
+            </ConceptGrid>
+
+            <SectionLabel>Plan B / C: If Denied</SectionLabel>
+            <ListContainer>
+              <ListRow number="B" title="External Offers" desc="FSM + ERP + CargoFL profile clears ₹22–35 LPA at Indian product companies or USD remote roles." badge="Plan B" />
+              <ListRow number="C" title="Niche Consulting" desc="Freelance consulting on FSM + offline-first systems. High day rates. Clean path toward your own product." badge="Plan C" />
             </ListContainer>
           </div>
         </TabsContent>

@@ -1,0 +1,785 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Vishnu — 24 Month Blueprint</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #f9f9f9;
+    --surface: #ffffff;
+    --border: #e4e4e4;
+    --border-strong: #c0c0c0;
+    --text: #111;
+    --muted: #555;
+    --faint: #999;
+    --success-bg: #f0faf4; --success-text: #166534;
+    --danger-bg: #fff4f4;  --danger-text: #b91c1c;
+    --warn-bg: #fffbeb;    --warn-text: #92400e;
+    --info-bg: #eff6ff;    --info-text: #1e40af;
+    --tag-bg: #f0f0f0;
+  }
+  body { background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif; font-size: 14px; line-height: 1.6; }
+  .page { max-width: 900px; margin: 0 auto; padding: 48px 32px 80px; }
+
+  /* NAV */
+  .toc { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 16px 20px; margin-bottom: 40px; }
+  .toc-title { font-size: 11px; color: var(--faint); text-transform: uppercase; letter-spacing: .08em; margin-bottom: 10px; }
+  .toc-links { display: flex; flex-wrap: wrap; gap: 8px; }
+  .toc-links a { font-size: 12px; color: var(--muted); text-decoration: none; background: var(--tag-bg); padding: 4px 10px; border-radius: 6px; }
+  .toc-links a:hover { color: var(--text); }
+
+  /* HEADER */
+  .header { margin-bottom: 40px; padding-bottom: 24px; border-bottom: 1px solid var(--border); }
+  .eyebrow { font-size: 11px; color: var(--faint); letter-spacing: .08em; text-transform: uppercase; margin-bottom: 10px; }
+  .header h1 { font-size: 28px; font-weight: 700; margin-bottom: 6px; }
+  .header-meta { font-size: 13px; color: var(--muted); }
+  .pill { display: inline-flex; align-items: center; gap: 6px; background: #111; color: #fff; font-size: 11px; font-weight: 500; padding: 4px 12px; border-radius: 20px; margin-top: 12px; }
+  .pill-dot { width: 6px; height: 6px; border-radius: 50%; background: #ff4444; }
+
+  /* ALERT BOX */
+  .alert { border-radius: 10px; padding: 18px 20px; margin-bottom: 32px; display: flex; gap: 14px; align-items: flex-start; }
+  .alert.black { background: #111; color: #fff; }
+  .alert.warn  { background: var(--warn-bg); border: 1px solid #fde68a; }
+  .alert-icon { font-size: 18px; flex-shrink: 0; margin-top: 1px; }
+  .alert-title { font-size: 13px; font-weight: 600; margin-bottom: 4px; }
+  .alert.black .alert-title { color: #fff; }
+  .alert.black .alert-body  { color: #aaa; font-size: 13px; line-height: 1.6; }
+  .alert.warn .alert-body   { font-size: 13px; color: var(--warn-text); line-height: 1.6; }
+
+  /* SECTION */
+  .section { margin-bottom: 48px; }
+  hr { border: none; border-top: 1px solid var(--border); margin: 40px 0; }
+  .sec-label { font-size: 11px; color: var(--faint); text-transform: uppercase; letter-spacing: .08em; margin-bottom: 6px; }
+  .sec-title { font-size: 20px; font-weight: 700; margin-bottom: 4px; }
+  .sec-desc  { font-size: 13px; color: var(--muted); margin-bottom: 20px; }
+
+  /* FACT / ASSUMPTION BADGE */
+  .badge { font-size: 10px; font-weight: 600; letter-spacing: .05em; padding: 2px 7px; border-radius: 4px; flex-shrink: 0; white-space: nowrap; margin-top: 2px; }
+  .b-fact   { background: #dcfce7; color: #166534; }
+  .b-assume { background: #fef3c7; color: #92400e; }
+  .b-risk   { background: var(--danger-bg); color: var(--danger-text); }
+  .b-opp    { background: var(--info-bg); color: var(--info-text); }
+  .b-miss   { background: var(--warn-bg); color: var(--warn-text); }
+
+  /* NODE GRID */
+  .node-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 1px; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; background: var(--border); }
+  .node { background: var(--surface); padding: 16px 18px; }
+  .node-id   { font-size: 10px; color: var(--faint); text-transform: uppercase; letter-spacing: .06em; margin-bottom: 6px; }
+  .node-name { font-size: 14px; font-weight: 600; margin-bottom: 5px; }
+  .node-desc { font-size: 12px; color: var(--muted); line-height: 1.55; }
+  .node-sub  { font-size: 11px; color: var(--faint); margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border); }
+
+  /* PEOPLE CARDS */
+  .people-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+  .person { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 16px 18px; }
+  .person-top { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 10px; }
+  .person-name { font-size: 14px; font-weight: 600; }
+  .person-role { font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .person-section { margin-top: 10px; }
+  .person-section-label { font-size: 10px; text-transform: uppercase; letter-spacing: .06em; color: var(--faint); margin-bottom: 4px; }
+  .person-section-body { font-size: 12px; color: var(--muted); line-height: 1.55; }
+  .person-section-body strong { color: var(--text); font-weight: 600; }
+
+  /* TECH STACK TABLE */
+  .stack-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .stack-table th { text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--faint); font-weight: 500; padding: 8px 12px; border-bottom: 1px solid var(--border); }
+  .stack-table td { padding: 10px 12px; border-bottom: 1px solid var(--border); vertical-align: top; color: var(--muted); }
+  .stack-table td:first-child { color: var(--text); font-weight: 500; white-space: nowrap; }
+  .stack-table tr:last-child td { border-bottom: none; }
+  .stack-table-wrap { border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+
+  /* IF-ELSE */
+  .ife-list { display: flex; flex-direction: column; gap: 8px; }
+  .ife { border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+  .ife-cond { padding: 11px 16px; background: #f5f5f5; font-size: 13px; color: var(--text); display: flex; gap: 8px; align-items: flex-start; border-bottom: 1px solid var(--border); }
+  .kw { font-size: 10px; font-weight: 600; letter-spacing: .06em; padding: 2px 7px; border-radius: 4px; flex-shrink: 0; margin-top: 2px; background: #e0e0e0; color: #444; }
+  .ife-row { display: flex; gap: 10px; align-items: flex-start; padding: 10px 16px; font-size: 13px; line-height: 1.5; border-bottom: 1px solid var(--border); }
+  .ife-row:last-child { border-bottom: none; }
+  .ife-row.then     { background: var(--success-bg); color: var(--success-text); }
+  .ife-row.els      { background: var(--danger-bg);  color: var(--danger-text); }
+  .ife-row.then-alt { background: var(--info-bg);    color: var(--info-text); }
+  .row-kw { font-size: 10px; font-weight: 600; letter-spacing: .05em; padding: 2px 7px; border-radius: 4px; flex-shrink: 0; margin-top: 2px; }
+  .rk-then { background: #d1fae5; color: #065f46; }
+  .rk-els  { background: #fee2e2; color: #991b1b; }
+  .rk-alt  { background: #dbeafe; color: #1e40af; }
+
+  /* BUTTERFLY */
+  .bf { display: flex; flex-direction: column; position: relative; padding-left: 32px; }
+  .bf-track { position: absolute; left: 9px; top: 10px; bottom: 10px; width: 1px; background: var(--border-strong); }
+  .bf-step { position: relative; padding-bottom: 26px; }
+  .bf-step:last-child { padding-bottom: 0; }
+  .bf-node { position: absolute; left: -23px; top: 3px; width: 18px; height: 18px; border-radius: 50%; border: 1px solid var(--border-strong); background: var(--surface); display: flex; align-items: center; justify-content: center; font-size: 9px; font-weight: 700; color: var(--muted); }
+  .bf-step:last-child .bf-node { background: #111; color: #fff; border-color: #111; }
+  .bf-when  { font-size: 11px; color: var(--faint); margin-bottom: 2px; }
+  .bf-title { font-size: 14px; font-weight: 600; margin-bottom: 4px; }
+  .bf-body  { font-size: 13px; color: var(--muted); line-height: 1.55; }
+  .bf-tag   { display: inline-block; margin-top: 6px; font-size: 10px; color: var(--faint); background: var(--tag-bg); border-radius: 4px; padding: 2px 8px; }
+
+  /* FINDINGS */
+  .findings { display: flex; flex-direction: column; gap: 8px; }
+  .finding { display: flex; gap: 12px; align-items: flex-start; padding: 13px 16px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); }
+  .finding-body { font-size: 13px; color: var(--muted); line-height: 1.6; }
+  .finding-body strong { font-weight: 600; color: var(--text); }
+
+  /* TIMELINE */
+  .tl { border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+  .tl-row { display: grid; grid-template-columns: 140px 1fr; border-bottom: 1px solid var(--border); }
+  .tl-row:last-child { border-bottom: none; }
+  .tl-left { padding: 16px 18px; background: #f7f7f7; border-right: 1px solid var(--border); }
+  .tl-phase  { font-size: 13px; font-weight: 600; }
+  .tl-period { font-size: 11px; color: var(--faint); margin-top: 2px; }
+  .tl-right  { padding: 12px 18px; background: var(--surface); }
+  .tl-items  { display: flex; flex-direction: column; gap: 6px; }
+  .tl-item { display: flex; gap: 9px; align-items: flex-start; font-size: 13px; color: var(--muted); line-height: 1.5; }
+  .tl-item.hi { color: var(--text); }
+  .td { width: 5px; height: 5px; border-radius: 50%; background: var(--border-strong); flex-shrink: 0; margin-top: 6px; }
+  .tl-item.hi .td { background: #111; }
+
+  /* STEALTH BOX */
+  .stealth { background: #111; color: #fff; border-radius: 10px; padding: 22px 24px; margin-bottom: 16px; }
+  .stealth-title { font-size: 15px; font-weight: 700; margin-bottom: 10px; }
+  .stealth-body  { font-size: 13px; color: #bbb; line-height: 1.7; }
+  .stealth-body strong { color: #fff; }
+  .stealth-steps { margin-top: 14px; display: flex; flex-direction: column; gap: 10px; }
+  .stealth-step { display: flex; gap: 10px; }
+  .stealth-num { font-size: 11px; font-weight: 700; color: #fff; background: #333; border-radius: 50%; width: 20px; height: 20px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; margin-top: 2px; }
+  .stealth-step-body { font-size: 13px; color: #bbb; line-height: 1.6; }
+  .stealth-step-body strong { color: #fff; }
+
+  /* TWO COL */
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+  /* VISA TABLE */
+  .visa-row { display: grid; grid-template-columns: 180px 1fr 1fr; gap: 1px; background: var(--border); border-radius: 10px; overflow: hidden; margin-bottom: 16px; }
+  .visa-cell { background: var(--surface); padding: 12px 16px; font-size: 13px; }
+  .visa-cell.header { background: #f5f5f5; font-size: 11px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+  .visa-cell.label  { font-weight: 600; color: var(--text); font-size: 13px; }
+  .visa-cell ul { padding-left: 16px; color: var(--muted); }
+  .visa-cell ul li { margin-bottom: 3px; }
+
+  @media (max-width: 640px) {
+    .page { padding: 24px 14px 60px; }
+    .node-grid, .people-grid, .two-col { grid-template-columns: 1fr; }
+    .tl-row { grid-template-columns: 1fr; }
+    .tl-left { border-right: none; border-bottom: 1px solid var(--border); }
+    .visa-row { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <!-- TOC -->
+  <div class="toc">
+    <div class="toc-title">Sections</div>
+    <div class="toc-links">
+      <a href="#web">Spider Web</a>
+      <a href="#people">People Map</a>
+      <a href="#tech">Tech Stack</a>
+      <a href="#stealth">Stealth Strategy</a>
+      <a href="#ife">If-Else Logic</a>
+      <a href="#butterfly">Butterfly Effect</a>
+      <a href="#visa">Visa Routes</a>
+      <a href="#blindspots">Blindspots</a>
+      <a href="#timeline">24-Month Plan</a>
+    </div>
+  </div>
+
+  <!-- HEADER -->
+  <div class="header">
+    <div class="eyebrow">Career Blueprint · Vishnu Vishwakarma · Age 23</div>
+    <h1>The 24-Month Spider Web</h1>
+    <div class="header-meta">Western Refrigeration (Andheri HQ) → Hoshizaki Global → Anywhere in the world.<br>Built from verified data. Assumptions clearly marked.</div>
+    <div class="pill"><span class="pill-dot"></span> Hard deadline: transfer request before age 25 — Japan HSP 15-point age window</div>
+  </div>
+
+  <!-- DEADLINE WARNING -->
+  <div class="alert black">
+    <div class="alert-icon">⚠</div>
+    <div>
+      <div class="alert-title">Why 24 months is your hard limit</div>
+      <div class="alert-body">Japan HSP visa gives 15 bonus points for being under 30 — but you want out by 25. Transfer request must land Month 22–24 at the latest. L-1B also needs exactly 12 months of employment before you can apply. Both deadlines align perfectly at the 24-month mark. Every month of delay costs you.</div>
+    </div>
+  </div>
+
+  <div class="alert warn">
+    <div class="alert-icon">📌</div>
+    <div>
+      <div class="alert-title">Fact vs assumption — read this first</div>
+      <div class="alert-body">Every section below labels information as <strong>VERIFIED</strong> (hard data from public sources, company filings, Hoshizaki reports) or <strong>ASSUMED</strong> (strategic extrapolation, behavioral profiling, industry patterns). Do not treat assumed items as facts. Verify them yourself on day one at the office.</div>
+    </div>
+  </div>
+
+  <!-- SECTION 1: WEB -->
+  <div class="section" id="web">
+    <div class="sec-label">01 — Spider Web</div>
+    <div class="sec-title">7 leverage nodes</div>
+    <div class="sec-desc">Own all 7 and you can't be removed. Each node unlocks the next. Missing N01 collapses everything.</div>
+    <div class="node-grid">
+      <div class="node">
+        <div class="node-id">N01 · Core · <span style="color:#166534;font-weight:600">VERIFIED</span></div>
+        <div class="node-name">FSM App — offline-first</div>
+        <div class="node-desc">Technicians work in Coca-Cola/McDonald's basements with zero signal. Offline-first architecture is not optional — it's the reason the app gets used at all.</div>
+        <div class="node-sub">Stack: React Native + SQLite/WatermelonDB + PouchDB sync<br>Unlocks → N04, N06</div>
+      </div>
+      <div class="node">
+        <div class="node-id">N02 · Business · <span style="color:#166534;font-weight:600">VERIFIED</span></div>
+        <div class="node-name">Export automation</div>
+        <div class="node-desc">Western exports to 45 countries — Vietnam, Thailand, Kenya, Nepal, South Africa. Compliance docs are manual. Auto-generate invoices, packing lists, HS codes. Deliver before anyone asks.</div>
+        <div class="node-sub">Integrates with: CargoFL TMS (already in use)<br>Unlocks → N05 visibility</div>
+      </div>
+      <div class="node">
+        <div class="node-id">N03 · Global · <span style="color:#166534;font-weight:600">VERIFIED</span></div>
+        <div class="node-name">Hoshizaki IFS Cloud ERP bridge</div>
+        <div class="node-desc">Hoshizaki is actively replacing legacy systems with IFS Cloud globally. Your Indian local DB must eventually feed into it. Be the only person who understands how the mapping works.</div>
+        <div class="node-sub">API standard: OData REST (IFS Cloud)<br>Unlocks → L-1B / HSP visa</div>
+      </div>
+      <div class="node">
+        <div class="node-id">N04 · Social · <span style="color:#92400e;font-weight:600">ASSUMED</span></div>
+        <div class="node-name">Manager alliance (likely Sunil Sawant)</div>
+        <div class="node-desc">No verified public data on Sunil Sawant. Profile is extrapolated. Treat him as risk-averse, ego-protective, pressure-heavy. First 60 days: make his life easier, never upstage him publicly.</div>
+        <div class="node-sub">Strategy: pitch everything as his win<br>Unlocks → autonomy, N05</div>
+      </div>
+      <div class="node">
+        <div class="node-id">N05 · Executive · <span style="color:#166534;font-weight:600">VERIFIED</span></div>
+        <div class="node-name">Parmeet Singh radar</div>
+        <div class="node-desc">Publicly stated: "substantial investments in fortifying digital presence." He wants dashboards that prove ROI to the Japanese board. Speak in rupees saved, not code written.</div>
+        <div class="node-sub">Deliverable: automated analytics reports<br>Unlocks → budget, title reclassification</div>
+      </div>
+      <div class="node">
+        <div class="node-id">N06 · Financial · <span style="color:#166534;font-weight:600">VERIFIED</span></div>
+        <div class="node-name">Cost savings dossier</div>
+        <div class="node-desc">Every callback costs ₹20k–₹35k (industry: $250–$450). Track every rupee from day one. "I saved ₹X lakh" is your only valid promotion argument — standard hike will be 10–18%, which is a trap.</div>
+        <div class="node-sub">Unlocks → 30–40% out-of-cycle hike ask</div>
+      </div>
+      <div class="node">
+        <div class="node-id">N07 · Mobility · <span style="color:#166534;font-weight:600">VERIFIED</span></div>
+        <div class="node-name">JLPT N2 + HSP points</div>
+        <div class="node-desc">Japan HSP: 70+ points = visa near-guaranteed. Bachelor's = 10 pts. Under 30 = 15 pts. JLPT N2 = 10 pts. Start Month 4 latest. N4 → N3 → N2 sequence — 18 months minimum.</div>
+        <div class="node-sub">Unlocks → Japan HSP transfer</div>
+      </div>
+    </div>
+  </div>
+
+  <hr>
+
+  <!-- SECTION 2: PEOPLE MAP -->
+  <div class="section" id="people">
+    <div class="sec-label">02 — People Map</div>
+    <div class="sec-title">Who's who and how to handle them</div>
+    <div class="sec-desc">Know their motive, their ego, and exactly what to put in front of them. Office politics is the real battlefield.</div>
+    <div class="people-grid">
+
+      <div class="person">
+        <div class="person-top">
+          <div>
+            <div class="person-name">Sunil Sawant</div>
+            <div class="person-role">Probable IT Manager (your direct boss)</div>
+          </div>
+          <span class="badge b-assume">ASSUMED</span>
+        </div>
+        <div class="person-section">
+          <div class="person-section-label">Profile</div>
+          <div class="person-section-body">No verified public data. Behavioral profile based on typical Indian manufacturing IT middle-manager — <strong>risk-averse, ego-protective, under pressure</strong>. Wants stability and to look good to directors.</div>
+        </div>
+        <div class="person-section">
+          <div class="person-section-label">His agenda</div>
+          <div class="person-section-body">Don't break things. Don't let IT look bad. Survive quarterly reviews.</div>
+        </div>
+        <div class="person-section">
+          <div class="person-section-label">Your move</div>
+          <div class="person-section-body"><strong>Play to his ego always.</strong> Every innovation = his idea in public. Pitch privately first. Make the IT dept look great in board meetings through his name, not yours — for now.</div>
+        </div>
+      </div>
+
+      <div class="person">
+        <div class="person-top">
+          <div>
+            <div class="person-name">Vishwanath Shetty</div>
+            <div class="person-role">DGM — IT Department</div>
+          </div>
+          <span class="badge b-fact">VERIFIED</span>
+        </div>
+        <div class="person-section">
+          <div class="person-section-label">Profile</div>
+          <div class="person-section-body">Publicly credited for steering big technical projects. Praised vendor DD Automation specifically for their <strong>"collaborative approach"</strong> that brought "meaningful improvements."</div>
+        </div>
+        <div class="person-section">
+          <div class="person-section-label">His agenda</div>
+          <div class="person-section-body">Make IT look like a factory efficiency driver, not just a support team. Impress Japanese board with results.</div>
+        </div>
+        <div class="person-section">
+          <div class="person-section-label">Your move</div>
+          <div class="person-section-body">Frame every pitch as "meaningful improvement to factory efficiency." Give him the metrics to present at board meetings. If he looks like a visionary to Japanese directors, he'll protect and sponsor you.</div>
+        </div>
+      </div>
+
+      <div class="person">
+        <div class="person-top">
+          <div>
+            <div class="person-name">Parmeet Singh Machre</div>
+            <div class="person-role">Wholetime Director (Executive)</div>
+          </div>
+          <span class="badge b-fact">VERIFIED</span>
+        </div>
+        <div class="person-section">
+          <div class="person-section-label">Profile</div>
+          <div class="person-section-body">Publicly stated: <strong>"substantial investments in fortifying our digital presence."</strong> Face of the company's modernization push. Wants to prove Indian branch is digitally sophisticated to Hoshizaki Japan.</div>
+        </div>
+        <div class="person-section">
+          <div class="person-section-label">His agenda</div>
+          <div class="person-section-body">High-visibility tech. Modern dashboards. Metrics that prove ROI in board meetings.</div>
+        </div>
+        <div class="person-section">
+          <div class="person-section-label">Your move</div>
+          <div class="person-section-body">Build real-time analytics into the FSM app. Give him something to open on an iPad in front of the Japanese directors. He becomes your executive sponsor without you ever asking directly.</div>
+        </div>
+      </div>
+
+      <div class="person">
+        <div class="person-top">
+          <div>
+            <div class="person-name">Bhupinder Singh Machre</div>
+            <div class="person-role">Founder & Chairman</div>
+          </div>
+          <span class="badge b-fact">VERIFIED</span>
+        </div>
+        <div class="person-section">
+          <div class="person-section-label">Profile</div>
+          <div class="person-section-body">Founded company in 1972. Core documented values: <strong>"zero tolerance of inefficiency," "value-for-money," "rule of law."</strong> Traditional, bottom-line focused patriarch.</div>
+        </div>
+        <div class="person-section">
+          <div class="person-section-label">His agenda</div>
+          <div class="person-section-body">Profitability, operational discipline, no waste.</div>
+        </div>
+        <div class="person-section">
+          <div class="person-section-label">Your move</div>
+          <div class="person-section-body">Never pitch technology as "cool" or "modern" to him. Frame everything as cost elimination. "This script stops ₹X lakh from being wasted on export delays."</div>
+        </div>
+      </div>
+
+      <div class="person">
+        <div class="person-top">
+          <div>
+            <div class="person-name">Akira Kamiya & Tatsuya Hirano</div>
+            <div class="person-role">Hoshizaki Board Directors</div>
+          </div>
+          <span class="badge b-fact">VERIFIED</span>
+        </div>
+        <div class="person-section">
+          <div class="person-section-label">Profile</div>
+          <div class="person-section-body">Represent Hoshizaki's 83% majority stake. Japanese corporate culture: standardization, compliance, long-term alignment. Their stated corporate goal: build a <strong>global workforce</strong> through "overseas management and language training."</div>
+        </div>
+        <div class="person-section">
+          <div class="person-section-label">Their agenda</div>
+          <div class="person-section-body">Ensure Indian subsidiary integrates with global Hoshizaki systems without friction or compliance risk.</div>
+        </div>
+        <div class="person-section">
+          <div class="person-section-label">Your move</div>
+          <div class="person-section-body">Never approach them directly. Let your architecture do the talking. When integration review comes, your system is already IFS Cloud compatible. You become the obvious transfer candidate.</div>
+        </div>
+      </div>
+
+      <div class="person">
+        <div class="person-top">
+          <div>
+            <div class="person-name">Dinesh W.</div>
+            <div class="person-role">Senior Manager — Manufacturing Engineering</div>
+          </div>
+          <span class="badge b-fact">VERIFIED</span>
+        </div>
+        <div class="person-section">
+          <div class="person-section-label">Profile</div>
+          <div class="person-section-body">Oversees manufacturing operations. Factory runs AMADA VIPROS-255 CNC machines. Operations managers fight "downtime" — they want to know where every unit is, from factory floor to delivery truck.</div>
+        </div>
+        <div class="person-section">
+          <div class="person-section-label">Your move</div>
+          <div class="person-section-body">Quietly investigate if your internal portals can pull API data from <strong>CargoFL TMS</strong> (already deployed). A unified dashboard showing HR + supply chain + logistics data = you become the central data orchestrator across IT and factory floor.</div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <hr>
+
+  <!-- SECTION 3: TECH STACK -->
+  <div class="section" id="tech">
+    <div class="sec-label">03 — Verified Tech Stack</div>
+    <div class="sec-title">What's already in use at Western / Hoshizaki</div>
+    <div class="sec-desc">These are confirmed from public data. Build your systems to connect with these — don't reinvent them.</div>
+    <div class="stack-table-wrap">
+      <table class="stack-table">
+        <thead>
+          <tr>
+            <th>System</th>
+            <th>What it is</th>
+            <th>Your opportunity</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>IFS Cloud ERP</td>
+            <td>Hoshizaki's new global backbone — replaces all legacy customized systems. 700+ users across major production sites. NEC partnership.</td>
+            <td>Structure your local DBs to match OData REST API standards. Be the only one who can map Indian data to this schema when integration mandate comes.</td>
+          </tr>
+          <tr>
+            <td>CargoFL TMS</td>
+            <td>AI-powered Transport Management System deployed at Western. Manages 900+ vehicles/month, warehouses, logistics tracking.</td>
+            <td>Pull CargoFL API data into your internal portals. Build unified logistics + field service dashboard. Cross-dept visibility immediately.</td>
+          </tr>
+          <tr>
+            <td>Azure Sphere (IoT)</td>
+            <td>Hoshizaki deploys this on commercial refrigerators — tracks compressor temp, humidity, power usage. Tested on 1,700 units across 600 locations.</td>
+            <td>Long-term: architect FSM portal to ingest Azure Sphere telemetry. Reactive maintenance becomes predictive. Massive ROI for Coca-Cola/McDonald's clients.</td>
+          </tr>
+          <tr>
+            <td>AMADA VIPROS-255</td>
+            <td>Heavy CNC/punching machines on factory floor in Sanjan, Silvassa, Shahpur. Core manufacturing hardware.</td>
+            <td>Low priority but awareness helps. If factory downtime tracking ever comes up — you already know the machine names and can speak intelligently.</td>
+          </tr>
+          <tr>
+            <td>React Native + SQLite/WatermelonDB</td>
+            <td>Recommended offline-first stack for FSM app. PouchDB → CouchDB for two-way sync. Firebase alternative but CouchDB better for extended offline.</td>
+            <td>This is what you build. Offline reads/writes, conflict resolution via CRDT or Last-Write-Wins, sync when signal returns.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <hr>
+
+  <!-- SECTION 4: STEALTH STRATEGY -->
+  <div class="section" id="stealth">
+    <div class="sec-label">04 — Stealth Strategy</div>
+    <div class="sec-title">Building the Hoshizaki bridge without saying Hoshizaki</div>
+    <div class="sec-desc">You cannot openly say you're aligning with the Japanese parent over Indian founders. Corporate suicide. Here's how you do it invisibly.</div>
+
+    <div class="stealth">
+      <div class="stealth-title">The Nemawashi approach — prepare the roots in secret</div>
+      <div class="stealth-body">Nemawashi is a Japanese corporate practice: quietly lay groundwork and build consensus before any formal decision. By the time something reaches a meeting, it's already a done deal because you've spoken to everyone individually. You use this to build Hoshizaki-compatible architecture without ever mentioning Hoshizaki's name.</div>
+      <div class="stealth-steps">
+        <div class="stealth-step">
+          <div class="stealth-num">1</div>
+          <div class="stealth-step-body"><strong>The alibi:</strong> When building your DB schema to match IFS Cloud's OData REST standards, if anyone asks why the structure is so rigid — say: <em>"I'm following current global software architecture best practices to make sure it never crashes and stays scalable."</em> That's it. No Hoshizaki mention.</div>
+        </div>
+        <div class="stealth-step">
+          <div class="stealth-num">2</div>
+          <div class="stealth-step-body"><strong>Build the bridge in the dark:</strong> When integration mandate eventually comes from Japan (and it will, given IFS Cloud rollout), the local IT team will panic. You calmly say: "Our database is already structured for this." That is your Enterprise Architect moment.</div>
+        </div>
+        <div class="stealth-step">
+          <div class="stealth-num">3</div>
+          <div class="stealth-step-body"><strong>Use Hoshizaki's own language against them:</strong> Their official docs say they're building a "global workforce" through "overseas management and language training." In your appraisal, say: <em>"I'm preparing for cross-border collaboration and aligning with global development standards."</em> Never say Hoshizaki or Japan directly.</div>
+        </div>
+        <div class="stealth-step">
+          <div class="stealth-num">4</div>
+          <div class="stealth-step-body"><strong>ESG compliance trap:</strong> Western is committed to SBTi emissions targets, 2.2 MW solar, CO2 refrigerant compliance, and E-waste laws. Build mandatory E-waste logging into the technician app. Suddenly your app isn't just tracking technicians — it's generating ISO 14001 audit reports. A company fires developers. They never fire the person who maintains their legal compliance architecture.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <hr>
+
+  <!-- SECTION 5: IF-ELSE -->
+  <div class="section" id="ife">
+    <div class="sec-label">05 — Decision Logic</div>
+    <div class="sec-title">If-else at every critical fork</div>
+    <div class="sec-desc">Know both sides before you reach each decision. The ELSE paths cost months.</div>
+    <div class="ife-list">
+
+      <div class="ife">
+        <div class="ife-cond"><span class="kw">IF</span> FSM app gets real technician adoption by Month 3</div>
+        <div class="ife-row then"><span class="row-kw rk-then">THEN</span> Manager trusts you. You get autonomy. Export pitch becomes easy. 24-month plan stays on track. FTFR data starts building your dossier.</div>
+        <div class="ife-row els"><span class="row-kw rk-els">ELSE</span> You're just another developer. 10–18% hike trap. Rebuilding trust costs 4–6 months. Age-25 window in serious danger.</div>
+      </div>
+
+      <div class="ife">
+        <div class="ife-cond"><span class="kw">IF</span> Export automation delivered unprompted by Month 6</div>
+        <div class="ife-row then"><span class="row-kw rk-then">THEN</span> Logistics + Sales know your name. Parmeet Singh hears about you through non-IT channels. You break out of the IT silo permanently.</div>
+        <div class="ife-row els"><span class="row-kw rk-els">ELSE</span> You stay IT-only, invisible to business leadership. Promotion pitch has zero cross-department weight behind it.</div>
+      </div>
+
+      <div class="ife">
+        <div class="ife-cond"><span class="kw">IF</span> CargoFL API integration explored by Month 8</div>
+        <div class="ife-row then"><span class="row-kw rk-then">THEN</span> Unified dashboard across IT + logistics + field service. You become the central data person — not a dept-specific developer. Massive political capital.</div>
+        <div class="ife-row els"><span class="row-kw rk-els">ELSE</span> Missed opportunity. CargoFL is already deployed — this is low-hanging fruit that most developers would ignore.</div>
+      </div>
+
+      <div class="ife">
+        <div class="ife-cond"><span class="kw">IF</span> JLPT N2 study starts by Month 4</div>
+        <div class="ife-row then"><span class="row-kw rk-then">THEN</span> N4 → N3 → N2 by Month 20 realistic. Japan HSP hits 70+ before age 25. Fastest visa path.</div>
+        <div class="ife-row els"><span class="row-kw rk-els">ELSE</span> 18 months minimum for N2. Starting late = age-25 window closes. Japan route becomes very hard.</div>
+      </div>
+
+      <div class="ife">
+        <div class="ife-cond"><span class="kw">IF</span> IFS Cloud ERP bridge working by Month 20</div>
+        <div class="ife-row then"><span class="row-kw rk-then">THEN</span> L-1B "specialized knowledge" confirmed. Japanese directors know you. Transfer becomes their need, not your request.</div>
+        <div class="ife-row els"><span class="row-kw rk-els">ELSE</span> No L-1B eligibility. No Japan hook. External job switch is the only exit.</div>
+      </div>
+
+      <div class="ife">
+        <div class="ife-cond"><span class="kw">IF</span> Internal transfer denied at Month 22–24</div>
+        <div class="ife-row then"><span class="row-kw rk-then">THEN A</span> External offers already lined up. FSM + ERP + CargoFL integration profile = ₹22–35 LPA Indian product company or USD remote role.</div>
+        <div class="ife-row then-alt"><span class="row-kw rk-alt">THEN B</span> Freelance consulting on FSM for industrial/manufacturing companies globally. Niche = high day rates. Path to your own product.</div>
+      </div>
+
+    </div>
+  </div>
+
+  <hr>
+
+  <!-- SECTION 6: BUTTERFLY EFFECT -->
+  <div class="section" id="butterfly">
+    <div class="sec-label">06 — Butterfly Effect Chain</div>
+    <div class="sec-title">One action in Month 1 reaches Tokyo by Month 20</div>
+    <div class="sec-desc">Every step is caused by the previous. Miss one and the chain breaks from that point forward.</div>
+    <div class="bf">
+      <div class="bf-track"></div>
+
+      <div class="bf-step">
+        <div class="bf-node">1</div>
+        <div class="bf-when">Month 1 — initial action</div>
+        <div class="bf-title">You shadow a technician before writing code</div>
+        <div class="bf-body">Don't open a code editor. Go on one field visit. See which basement they're in, where they lose signal, what they actually struggle with. This single observation determines whether your app gets used or ignored.</div>
+        <div class="bf-tag">First cause</div>
+      </div>
+
+      <div class="bf-step">
+        <div class="bf-node">2</div>
+        <div class="bf-when">Month 3 — first ripple</div>
+        <div class="bf-title">FSM app that technicians choose to use</div>
+        <div class="bf-body">Because you solved a real problem, adoption is organic. FTFR data starts building. Manager notices usage without being told. Your name starts going up the chain through field supervisors, not through you pushing it.</div>
+        <div class="bf-tag">Trust builds</div>
+      </div>
+
+      <div class="bf-step">
+        <div class="bf-node">3</div>
+        <div class="bf-when">Month 6 — second ripple</div>
+        <div class="bf-title">Export scripts + CargoFL integration delivered unprompted</div>
+        <div class="bf-body">Logistics was spending 3+ hours per shipment on compliance docs. You automate it. CargoFL data appears in your portal. Sales Director hears your name for the first time through the logistics team — not through IT.</div>
+        <div class="bf-tag">Cross-department</div>
+      </div>
+
+      <div class="bf-step">
+        <div class="bf-node">4</div>
+        <div class="bf-when">Month 9 — third ripple</div>
+        <div class="bf-title">Your rupee numbers reach Parmeet Singh</div>
+        <div class="bf-body">Your manager presents your work in a leadership meeting with cost savings in rupees. Parmeet — who publicly committed to digital investment — sees ROI in a specific person. You get called into a meeting you were not invited to. This is the inflection point.</div>
+        <div class="bf-tag">Inflection point</div>
+      </div>
+
+      <div class="bf-step">
+        <div class="bf-node">5</div>
+        <div class="bf-when">Month 12 — fourth ripple</div>
+        <div class="bf-title">Title reclassification + IFS Cloud ERP work begins quietly</div>
+        <div class="bf-body">You pitch Technical Lead backed by a documented cost savings dossier. It gets approved. IFS Cloud ERP integration work starts in the background. Your DB schemas already align — you planned this from Month 1. Hoshizaki side begins noticing Indian branch output.</div>
+        <div class="bf-tag">Phase shift</div>
+      </div>
+
+      <div class="bf-step">
+        <div class="bf-node">6</div>
+        <div class="bf-when">Month 20 — fifth ripple</div>
+        <div class="bf-title">You are the only bridge between India ops and Japan's ERP</div>
+        <div class="bf-body">Local DB ↔ IFS Cloud ERP, Azure Sphere telemetry, CargoFL TMS — only you understand all connections. Directors Akira Kamiya and Tatsuya Hirano are briefed. Your name is spoken in a meeting in Toyoake, Japan.</div>
+        <div class="bf-tag">Critical mass</div>
+      </div>
+
+      <div class="bf-step">
+        <div class="bf-node">7</div>
+        <div class="bf-when">Month 22–24 — final state</div>
+        <div class="bf-title">Transfer request or premium exit. Age 24–25.</div>
+        <div class="bf-body">Internal transfer to Japan, Hoshizaki America (Peachtree City, Georgia), or Hoshizaki Europe — salary resets to global market. Or: external FSM + ERP profile gets ₹25–40 LPA or USD remote role with offers already lined up. Either outcome = you escaped the 6.5 LPA ceiling at age 23.</div>
+        <div class="bf-tag">New state</div>
+      </div>
+
+    </div>
+  </div>
+
+  <hr>
+
+  <!-- SECTION 7: VISA ROUTES -->
+  <div class="section" id="visa">
+    <div class="sec-label">07 — Global Mobility Routes</div>
+    <div class="sec-title">Verified visa mechanics — no guessing</div>
+    <div class="sec-desc">Three routes. All verified legal frameworks. Internal transfer is always cleaner than self-applying externally.</div>
+
+    <div class="visa-row">
+      <div class="visa-cell header"></div>
+      <div class="visa-cell header">US — L-1B (Specialized Knowledge)</div>
+      <div class="visa-cell header">Japan — HSP Visa</div>
+    </div>
+    <div class="visa-row">
+      <div class="visa-cell label">Target entity</div>
+      <div class="visa-cell">Hoshizaki America, Peachtree City, Georgia (or Lancer Worldwide, Jackson WWS)</div>
+      <div class="visa-cell">Hoshizaki HQ, Toyoake, Aichi — or any of 61 global subsidiaries</div>
+    </div>
+    <div class="visa-row">
+      <div class="visa-cell label">Eligibility</div>
+      <div class="visa-cell">12 months continuous employment at Western before applying. Must demonstrate "specialized knowledge" of proprietary systems.</div>
+      <div class="visa-cell">70+ points on transparent points scale. Employer in Japan must sponsor. Internal transfer is cleanest path.</div>
+    </div>
+    <div class="visa-row">
+      <div class="visa-cell label">Your hook</div>
+      <div class="visa-cell">FSM offline-first architecture + IFS Cloud ERP mapping + Azure Sphere telemetry integration = knowledge no external hire can have.</div>
+      <div class="visa-cell">Bachelor's (10 pts) + Under 30 (15 pts) + JLPT N2 (10 pts) + salary (10–40 pts) + experience (5–15 pts) = 70+ achievable.</div>
+    </div>
+    <div class="visa-row">
+      <div class="visa-cell label">Risk</div>
+      <div class="visa-cell">USCIS RFE rate 25–50%. Needs meticulous documentation that knowledge is truly "specialized" not generic industry expertise.</div>
+      <div class="visa-cell">Corporate culture is hierarchical and rigid. Language barrier in daily life. N2 needs 18 months of consistent study.</div>
+    </div>
+    <div class="visa-row">
+      <div class="visa-cell label">PR path</div>
+      <div class="visa-cell">L-1B → max 5 years. EB-1C green card via L-1A upgrade (need manager title first). Longer, harder path.</div>
+      <div class="visa-cell">70 pts = 5-year stay. 80+ pts = PR in 1 year. Most transparent immigration system globally.</div>
+    </div>
+
+    <div style="margin-top:12px; padding:14px 16px; background:var(--info-bg); border-radius:10px; font-size:13px; color:var(--info-text);">
+      <strong>Note on Hoshizaki's 90+ country footprint:</strong> You don't have to target Japan HQ or the US only. Hoshizaki also has Brema (Italy), Fogel (Latin America), and multiple European entities. Any Hoshizaki-affiliated entity qualifies as an intracompany transfer for L-1 purposes. Research all of them — Europe may have faster, simpler programs.
+    </div>
+  </div>
+
+  <hr>
+
+  <!-- SECTION 8: BLINDSPOTS -->
+  <div class="section" id="blindspots">
+    <div class="sec-label">08 — Blindspots & Risks</div>
+    <div class="sec-title">What your plan currently misses</div>
+    <div class="sec-desc">Gaps that will slow you down if not addressed. Marked by type.</div>
+    <div class="findings">
+
+      <div class="finding">
+        <span class="badge b-miss">MISSED</span>
+        <div class="finding-body"><strong>No documentation habit.</strong> You build great things but undocumented systems look like black boxes to remote Japanese or US teams reviewing your work. Architecture docs, API notes, DB schema diagrams — write them as you build, not after.</div>
+      </div>
+
+      <div class="finding">
+        <span class="badge b-risk">RISK</span>
+        <div class="finding-body"><strong>Workplace culture is chaotic — verified.</strong> Employee reviews confirm: "high workload," "lack of systematic problem-solving approach," "poor communication." You will get dragged into firefighting (broken printers, Excel fixes). If you spend 100% of time on menial IT support, the web never gets built. Guard your deep-work time deliberately.</div>
+      </div>
+
+      <div class="finding">
+        <span class="badge b-risk">RISK</span>
+        <div class="finding-body"><strong>Single point of failure backfires.</strong> If systems break when you're sick or on leave, management gets resentful, not dependent. Fix: document thoroughly, lightly train one junior — enough to look like a lead, not enough to make you replaceable.</div>
+      </div>
+
+      <div class="finding">
+        <span class="badge b-miss">MISSED</span>
+        <div class="finding-body"><strong>No public portfolio being built in parallel.</strong> Internal work can't be shown externally. Build 1–2 anonymised GitHub projects demonstrating FSM offline-first architecture and ERP integration patterns. This is your proof when applying to external companies or remote roles.</div>
+      </div>
+
+      <div class="finding">
+        <span class="badge b-miss">MISSED</span>
+        <div class="finding-body"><strong>No LinkedIn activity planned.</strong> Post about FSM systems, offline-first architecture, industrial tech — 2x per month. Not for virality. For discoverability. International recruiters search these exact terms. One right post at the right time can accelerate everything.</div>
+      </div>
+
+      <div class="finding">
+        <span class="badge b-risk">RISK</span>
+        <div class="finding-body"><strong>ESG compliance opportunity not yet in your plan.</strong> Western is committed to SBTi, E-waste laws, and ISO 14001. If you bake compliance tracking into the technician app (logging refrigerant disposal, E-waste handling), you become the person who maintains their legal compliance architecture. Companies never fire that person.</div>
+      </div>
+
+      <div class="finding">
+        <span class="badge b-opp">OPPORTUNITY</span>
+        <div class="finding-body"><strong>Hoshizaki's stated global workforce program.</strong> Their official corporate documentation mentions programs for "overseas management, language training, and logical thinking enhancement to build a global workforce." Use this exact language in appraisals. You're not asking to go abroad — you're aligning with their stated corporate strategy.</div>
+      </div>
+
+    </div>
+  </div>
+
+  <hr>
+
+  <!-- SECTION 9: TIMELINE -->
+  <div class="section" id="timeline">
+    <div class="sec-label">09 — Execution Order · 24 Months</div>
+    <div class="sec-title">What to do and when</div>
+    <div class="sec-desc">In sequence. Parallel tasks noted inline. Bold items are non-negotiable — missing them delays the entire chain.</div>
+    <div class="tl">
+
+      <div class="tl-row">
+        <div class="tl-left"><div class="tl-phase">Observe</div><div class="tl-period">Month 0–2</div></div>
+        <div class="tl-right"><div class="tl-items">
+          <div class="tl-item hi"><div class="td"></div>Shadow one technician on a field visit before writing any code</div>
+          <div class="tl-item hi"><div class="td"></div>Map internal power structure: manager → Shetty → Parmeet → Japanese board</div>
+          <div class="tl-item hi"><div class="td"></div>Identify top 3 operational pain points — note privately, not in Jira</div>
+          <div class="tl-item"><div class="td"></div>Open cost-savings spreadsheet from day one. Log everything.</div>
+          <div class="tl-item"><div class="td"></div>Assess Sunil Sawant's actual personality — ego type, risk appetite, what makes him look good</div>
+        </div></div>
+      </div>
+
+      <div class="tl-row">
+        <div class="tl-left"><div class="tl-phase">Build + trust</div><div class="tl-period">Month 2–5</div></div>
+        <div class="tl-right"><div class="tl-items">
+          <div class="tl-item hi"><div class="td"></div>FSM app v1 — offline-first (SQLite + sync). Ship fast. Iterate with technician feedback.</div>
+          <div class="tl-item hi"><div class="td"></div>Make manager look good every week. Under-promise, over-deliver. Never embarrass him publicly.</div>
+          <div class="tl-item"><div class="td"></div>JLPT N4 study starts — 30 min/day parallel (Duolingo + textbook)</div>
+          <div class="tl-item"><div class="td"></div>LinkedIn: 2 posts/month — offline-first FSM, industrial tech, field service architecture</div>
+          <div class="tl-item"><div class="td"></div>Start researching CargoFL API documentation quietly</div>
+        </div></div>
+      </div>
+
+      <div class="tl-row">
+        <div class="tl-left"><div class="tl-phase">Expand scope</div><div class="tl-period">Month 5–8</div></div>
+        <div class="tl-right"><div class="tl-items">
+          <div class="tl-item hi"><div class="td"></div>Export automation — deliver to logistics unprompted. This is your cross-department breakthrough.</div>
+          <div class="tl-item hi"><div class="td"></div>CargoFL integration spike — even a basic data pull into your portal is enough to start</div>
+          <div class="tl-item"><div class="td"></div>FSM v2 — analytics dashboard. FTFR numbers in rupees. Give manager the slide for his board update.</div>
+          <div class="tl-item"><div class="td"></div>IFS Cloud ERP API research starts privately. Study OData REST standard.</div>
+          <div class="tl-item"><div class="td"></div>GitHub: start 1 anonymised FSM demo project (offline-first architecture showcase)</div>
+        </div></div>
+      </div>
+
+      <div class="tl-row">
+        <div class="tl-left"><div class="tl-phase">First ask</div><div class="tl-period">Month 8–12</div></div>
+        <div class="tl-right"><div class="tl-items">
+          <div class="tl-item hi"><div class="td"></div>Cost savings dossier complete — "my systems saved ₹X lakh in 8 months"</div>
+          <div class="tl-item hi"><div class="td"></div>Pitch Technical Lead reclassification to manager — 30–40% hike backed by the dossier, not market rates</div>
+          <div class="tl-item"><div class="td"></div>JLPT N4 exam. Pass. Add to LinkedIn and resume immediately.</div>
+          <div class="tl-item"><div class="td"></div>ESG compliance module added to FSM app — E-waste logging, refrigerant disposal forms</div>
+          <div class="tl-item"><div class="td"></div>IFS Cloud: first proof-of-concept — small local DB → IFS Cloud sandbox connection</div>
+          <div class="tl-item"><div class="td"></div>L-1B eligibility unlocked at Month 12 (12 months employment met)</div>
+        </div></div>
+      </div>
+
+<div class="tl-row">
+        <div class="tl-left"><div class="tl-phase">ERP bridge</div><div class="tl-period">Month 12–18</div></div>
+        <div class="tl-right"><div class="tl-items">
+          <div class="tl-item hi"><div class="td"></div>Full IFS Cloud ERP bridge — document architecture properly. Enterprise-grade diagrams, not scrappy notes.</div>
+          <div class="tl-item hi"><div class="td"></div>Present to Parmeet Singh — business framing only. Rupees saved, shipment delays avoided. Zero tech jargon.</div>
+          <div class="tl-item"><div class="td"></div>JLPT N3 exam attempt (if N4 passed at Month 12)</div>
+          <div class="tl-item"><div class="td"></div>Research Hoshizaki America, Hoshizaki Europe, Brema Italy transfer programs — email HR internally about "global workforce development programs"</div>
+          <div class="tl-item"><div class="td"></div>Start collecting L-1B documentation: architecture decisions, proprietary system designs, specialized knowledge evidence</div>
+        </div></div>
+      </div>
+
+      <div class="tl-row">
+        <div class="tl-left"><div class="tl-phase">Lock in</div><div class="tl-period">Month 18–22</div></div>
+        <div class="tl-right"><div class="tl-items">
+          <div class="tl-item hi"><div class="td"></div>ERP bridge live and stable. Japanese directors briefed on Indian integration by Shetty/Parmeet.</div>
+          <div class="tl-item hi"><div class="td"></div>L-1B documentation package ready — specialized knowledge dossier with code, architecture, proprietary system proof</div>
+          <div class="tl-item"><div class="td"></div>Japan HSP points audit — are you at 70+? What's missing? Salary bracket? Experience points?</div>
+          <div class="tl-item"><div class="td"></div>JLPT N2 exam attempt (started Month 4, this is Month 20)</div>
+          <div class="tl-item"><div class="td"></div>Apply quietly to 3–5 external companies. Offers = leverage even if you don't switch.</div>
+        </div></div>
+      </div>
+
+      <div class="tl-row">
+        <div class="tl-left"><div class="tl-phase">Exit or ascend</div><div class="tl-period">Month 22–24</div></div>
+        <div class="tl-right"><div class="tl-items">
+          <div class="tl-item hi"><div class="td"></div>Formal internal transfer request — Japan, US, or Europe — backed by 2 years of quantified, documented business value</div>
+          <div class="tl-item hi"><div class="td"></div>Age 24–25. Transfer window open. HSP 15-point age bonus still active.</div>
+          <div class="tl-item"><div class="td"></div>If approved → salary resets to global market. Done.</div>
+          <div class="tl-item"><div class="td"></div>If denied → external offers already in hand. ₹25–40 LPA or USD remote role. Still a win.</div>
+          <div class="tl-item hi"><div class="td"></div>Either way — not the same person who joined at 6.5 LPA at age 23.</div>
+        </div></div>
+      </div>
+
+    </div>
+  </div>
+
+</div>
+</body>
+</html>

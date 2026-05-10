@@ -8,6 +8,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { Slider } from "@/components/ui/slider";
 import { 
   Plus, 
   Search, 
@@ -25,11 +26,34 @@ import {
   CheckCheck,
   FolderOpen,
   ChevronRight,
-  ChevronLeft
+  FileText,
+  Image as ImageIcon,
+  Settings2,
+  Reply,
+  Layout,
+  Palette,
+  X,
+  ArrowDown
 } from "lucide-react";
-import { format, formatDistanceToNow } from "date-fns";
-import { cn } from "@/lib/utils";
-import { fetchChatMessages, downloadFile, fetchGraphImage, fetchGraphChatsPage } from "@/services/microsoft-graph";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from "@/components/ui/sheet";
+import { Switch } from "@/components/ui/switch";
+import { Label } from "@/components/ui/label";
+import { 
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { format } from "date-fns";
+import { fetchChatMessages, downloadFile, fetchGraphImage, fetchGraphChatsPage, scanChatHistory, fetchHostedContent } from "@/services/microsoft-graph";
 import { toast } from "sonner";
 
 interface Props {
@@ -38,164 +62,130 @@ interface Props {
   user: GraphUser;
   nextLink?: string;
   onLoadMore?: (newChats: Chat[], newNextLink?: string) => void;
-  isLoading?: boolean;
 }
 
-const CHAT_PAGE_SIZE = 15;
-
-const AuthenticatedImage = ({ url, className }: { url: string; className?: string }) => {
+const HostedImage = ({ chatId, messageId, contentId }: { chatId: string; messageId: string; contentId: string }) => {
   const [src, setSrc] = useState<string>("");
-  const [loading, setLoading] = useState(true);
-
   useEffect(() => {
-    let mounted = true;
-    const loadImage = async () => {
-      try {
-        const objectUrl = await fetchGraphImage(url);
-        if (mounted) {
-          setSrc(objectUrl);
-          setLoading(false);
-        }
-      } catch (e) {
-        if (mounted) setLoading(false);
-      }
-    };
-    loadImage();
-    return () => { mounted = false; };
-  }, [url]);
+    fetchHostedContent(chatId, messageId, contentId).then(url => url && setSrc(url));
+  }, [chatId, messageId, contentId]);
 
-  if (loading) return <div className={`animate-pulse bg-primary/20 shrink-0 ${className}`} />;
-  if (!src) return <div className={`bg-primary/10 shrink-0 flex items-center justify-center ${className}`}><UserIcon className="h-4 w-4 text-primary opacity-50" /></div>;
-  
-  return <img src={src} className={`${className} object-cover`} />;
+  if (!src) return <div className="h-24 w-full animate-pulse bg-black/5 rounded-xl flex items-center justify-center"><Loader2 className="h-4 w-4 animate-spin opacity-10" /></div>;
+  return <img src={src} className="max-w-full rounded-xl shadow-sm border border-white/10" alt="Inline" />;
 };
 
-const TeamsTab = ({ teams, chats, user, nextLink, onLoadMore, isLoading }: Props) => {
-  console.log(`[TeamsTab] Initialized with ${teams?.length} teams and ${chats?.length} chats for ${user?.displayName}`);
-  const [selectedChat, setSelectedChat] = useState<Chat | null>(null);
+const AttachmentImage = ({ url }: { url: string }) => {
+  const [src, setSrc] = useState<string>("");
+  useEffect(() => {
+    fetchGraphImage(url).then(setSrc).catch(() => {});
+  }, [url]);
+
+  if (!src) return <div className="h-24 w-full animate-pulse bg-black/5 rounded-xl flex items-center justify-center"><Loader2 className="h-4 w-4 animate-spin opacity-10" /></div>;
+  return <img src={src} className="max-w-full rounded-xl shadow-sm border border-white/10" alt="Attachment" />;
+};
+
+const TeamsTab = ({ chats, user, nextLink, onLoadMore }: Props) => {
+  const [selectedChat, setSelectedChat] = useState<Chat | null>(chats[0] || null);
   const [activeMessages, setActiveMessages] = useState<ChatMessage[]>([]);
   const [nextLinkState, setNextLinkState] = useState<string | undefined>(undefined);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
   const [chatFilter, setChatFilter] = useState("");
-  const [isLoadingMoreChats, setIsLoadingMoreChats] = useState(false);
-  const [isMobile, setIsMobile] = useState(false);
-  const [mobileView, setMobileView] = useState<"list" | "detail">("list");
-  
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const topSentinelRef = useRef<HTMLDivElement>(null);
+  const messagesEndRef = useRef<HTMLDivElement>(null);
+  const [isAtBottom, setIsAtBottom] = useState(true);
+  const [isInitialLoading, setIsInitialLoading] = useState(false);
+  const [showChatOnMobile, setShowChatOnMobile] = useState(false);
 
-  const unifiedList = useMemo(() => {
-    const list: any[] = [];
-    
-    // Add real chats
-    (chats || []).forEach(c => list.push({ ...c, type: 'chat' }));
-    
-    // Add teams as fallback or if specifically wanting to show them
-    (teams || []).forEach(t => {
-      // Avoid duplicates if a team shows up as a chat (though rare in Graph models)
-      if (!list.find(item => item.id === t.id)) {
-        list.push({
-          id: t.id,
-          memberName: t.displayName,
-          lastMessagePreview: t.description || "Group Team",
-          type: 'team',
-          messages: []
-        });
-      }
-    });
-
-    return list.filter(item => 
-      item.memberName?.toLowerCase().includes(chatFilter.toLowerCase())
-    );
-  }, [chats, teams, chatFilter]);
-
-  useEffect(() => {
-    const checkMobile = () => setIsMobile(window.innerWidth < 1024);
-    checkMobile();
-    window.addEventListener("resize", checkMobile);
-    return () => window.removeEventListener("resize", checkMobile);
-  }, []);
-
-  // Sync mobile view with selection
-  useEffect(() => {
-    if (isMobile && selectedChat) {
-      setMobileView("detail");
-    }
-  }, [selectedChat, isMobile]);
-
-  const filteredChats = chats.filter((c) => {
-    const name = c.memberName || "Unknown Chat";
-    return name.toLowerCase().includes(chatFilter.toLowerCase());
-  });
-
-  const getMockStatus = (name: string) => {
-    const statuses = ["Online", "Offline", "Away", "Online"];
-    const hash = name.split("").reduce((acc, char) => acc + char.charCodeAt(0), 0);
-    return statuses[hash % statuses.length];
-  };
-
-  const getMockUnread = (name: string) => {
-    const hash = name.split("").reduce((acc, char) => acc + char.charCodeAt(0), 0);
-    return hash % 10 > 7 ? hash % 5 + 1 : 0;
-  };
-
-  const getMockRecentTime = (name: string) => {
-    const times = ["10m", "40m", "Yesterday", "2d", "3h", "1d"];
-    const hash = name.split("").reduce((acc, char) => acc + char.charCodeAt(0), 0);
-    return times[hash % times.length];
-  };
-
-  useEffect(() => {
-    if (selectedChat) {
-      setActiveMessages(selectedChat.messages || []);
-      setNextLinkState(selectedChat.nextLink);
-      
-      setTimeout(() => {
-        if (scrollContainerRef.current) {
-          scrollContainerRef.current.scrollTo({
-            top: scrollContainerRef.current.scrollHeight,
-            behavior: "instant"
-          });
-        }
-      }, 50);
-    }
-  }, [selectedChat]);
-
+  // Track bottom visibility
   useEffect(() => {
     const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries[0].isIntersecting && nextLinkState && !isLoadingMore) {
-          handleLoadMore();
-        }
+      ([entry]) => {
+        setIsAtBottom(entry.isIntersecting);
       },
       { threshold: 0.1 }
     );
 
-    if (topSentinelRef.current) observer.observe(topSentinelRef.current);
-    return () => observer.disconnect();
-  }, [nextLinkState, isLoadingMore, selectedChat]);
+    if (messagesEndRef.current) {
+      observer.observe(messagesEndRef.current);
+    }
 
+    return () => observer.disconnect();
+  }, []);
+
+  // Search Logic
+  const [searchQuery, setSearchQuery] = useState("");
+  const [searchResults, setSearchResults] = useState<ChatMessage[]>([]);
+  const [isSearching, setIsSearching] = useState(false);
+  const [searchAllChats, setSearchAllChats] = useState(false);
+  const [isSearchSheetOpen, setIsSearchSheetOpen] = useState(false);
+
+  // Search Implementation
+  const handleSearch = async () => {
+    if (!searchQuery.trim() || !selectedChat) return;
+    setIsSearching(true);
+    try {
+      const results = await scanChatHistory(user.mail, selectedChat.id, searchQuery);
+      setSearchResults(results);
+      if (results.length === 0) toast.info("No messages found");
+    } catch (e) {
+      toast.error("Search failed");
+    } finally {
+      setIsSearching(false);
+    }
+  };
+
+  const jumpToMessage = (msgId: string) => {
+    const element = document.getElementById(`msg-${msgId}`);
+    if (element) {
+      element.scrollIntoView({ behavior: "smooth", block: "center" });
+      element.classList.add("ring-2", "ring-primary", "ring-offset-2");
+      setTimeout(() => element.classList.remove("ring-2", "ring-primary", "ring-offset-2"), 2000);
+    }
+  };
+
+  useEffect(() => {
+    if (selectedChat) {
+      setShowChatOnMobile(true);
+      const loadInitialMessages = async () => {
+        setIsInitialLoading(true);
+        setActiveMessages([]);
+        try {
+          const { messages, nextLink: newNextLink } = await fetchChatMessages(user.mail, selectedChat.id);
+          const orderedMessages = [...messages].reverse();
+          setActiveMessages(orderedMessages);
+          setNextLinkState(newNextLink);
+          setTimeout(() => messagesEndRef.current?.scrollIntoView({ behavior: "auto" }), 100);
+        } catch (e) {
+          toast.error("Failed to load chat messages");
+        } finally {
+          setIsInitialLoading(false);
+        }
+      };
+      loadInitialMessages();
+    }
+  }, [selectedChat, user.mail]);
+
+  // Load more (Infinite Scroll)
   const handleLoadMore = async () => {
     if (!selectedChat || !nextLinkState || isLoadingMore) return;
-
     setIsLoadingMore(true);
     try {
-      const { messages, nextLink: newNextLink } = await fetchChatMessages(
-        user.mail,
-        selectedChat.id,
-        nextLinkState
-      );
+      const firstMsgId = activeMessages[0]?.id;
+      const { messages, nextLink: newNextLink } = await fetchChatMessages(user.mail, selectedChat.id, nextLinkState);
       
-      const prevHeight = scrollContainerRef.current?.scrollHeight || 0;
       setActiveMessages((prev) => [...messages.reverse(), ...prev]);
       setNextLinkState(newNextLink);
 
-      setTimeout(() => {
-        if (scrollContainerRef.current) {
-          const newHeight = scrollContainerRef.current.scrollHeight;
-          scrollContainerRef.current.scrollTop = newHeight - prevHeight;
-        }
-      }, 0);
+      // Preserve scroll position by jumping back to the previously top message
+      if (firstMsgId) {
+        setTimeout(() => {
+          const element = document.getElementById(`msg-${firstMsgId}`);
+          if (element) {
+            element.scrollIntoView({ behavior: "auto", block: "start" });
+          }
+        }, 0);
+      }
     } catch (e) {
       toast.error("Failed to load history");
     } finally {
@@ -203,259 +193,217 @@ const TeamsTab = ({ teams, chats, user, nextLink, onLoadMore, isLoading }: Props
     }
   };
 
-  const getInitials = (name: string) => {
-    return name.split(" ").map(n => n[0]).join("").toUpperCase().substring(0, 2);
-  };
+  useEffect(() => {
+    const observer = new IntersectionObserver(([e]) => {
+      if (e.isIntersecting && nextLinkState && !isLoadingMore && !isInitialLoading) handleLoadMore();
+    }, { threshold: 0.1 });
+    if (topSentinelRef.current) observer.observe(topSentinelRef.current);
+    return () => observer.disconnect();
+  }, [nextLinkState, isLoadingMore, isInitialLoading]);
 
-  const ChatList = (
-    <div className="flex flex-col h-full bg-card">
-      <div className="p-4 space-y-4">
-        <div className="flex items-center justify-between">
-          <h2 className="text-xl font-bold">Chats</h2>
-          <Button variant="ghost" size="icon" className="h-8 w-8 bg-muted/50 rounded-full">
-            <Plus className="h-4 w-4" />
-          </Button>
-        </div>
+  // Auto-scroll
+  useEffect(() => {
+    if (activeMessages.length > 0) {
+      const last = activeMessages[activeMessages.length - 1];
+      const isSelf = last?.senderName === user.displayName || last?.senderName === "Compass Admin";
+      if (isAtBottom || isSelf) messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    }
+  }, [activeMessages, user.displayName]);
 
-        <div className="relative">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-          <Input
-            placeholder="Search chats"
-            value={chatFilter}
-            onChange={(e) => setChatFilter(e.target.value)}
-            className="pl-9 h-10 bg-muted/40 border-none"
-          />
-        </div>
-      </div>
-
-      <ScrollArea className="flex-1">
-        <div className="flex flex-col p-2 space-y-1">
-          {isLoading && (
-            <div className="space-y-4 p-2">
-              {[1, 2, 3].map((i) => (
-                <div key={i} className="flex gap-3 animate-pulse">
-                  <div className="h-10 w-10 bg-muted rounded-xl" />
-                  <div className="flex-1 space-y-2">
-                     <div className="h-3 w-20 bg-muted rounded" />
-                     <div className="h-3 w-full bg-muted/60 rounded" />
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-          {!isLoading && unifiedList.map((item) => (
-            <button
-              key={item.id}
-              onClick={() => {
-                setSelectedChat(item);
-                if (isMobile) setMobileView("detail");
-              }}
-              className={cn(
-                "flex items-start gap-3 rounded-xl p-3 text-left transition-all",
-                selectedChat?.id === item.id ? "bg-muted shadow-sm" : "hover:bg-muted/40"
-              )}
-            >
-               <div className="relative">
-                  <Avatar className="h-10 w-10">
-                    <AvatarFallback className={cn(
-                      "text-[10px] font-bold",
-                      item.type === 'team' ? "bg-blue-500/10 text-blue-500" : "bg-primary/5 text-primary"
-                    )}>
-                      {getInitials(item.memberName)}
-                    </AvatarFallback>
-                  </Avatar>
-                  {item.type === 'chat' && getMockStatus(item.memberName) === "Online" && (
-                     <span className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full border-2 border-background bg-emerald-500" />
-                  )}
-                  {item.type === 'team' && (
-                     <div className="absolute -bottom-1 -right-1 h-4 w-4 rounded-full bg-blue-500 flex items-center justify-center border-2 border-background">
-                       <MessageSquare className="h-2 w-2 text-white" />
-                     </div>
-                  )}
-               </div>
-               <div className="flex-1 min-w-0 flex flex-col gap-0.5">
-                  <div className="flex items-center justify-between">
-                     <span className="font-bold text-xs truncate">{item.memberName}</span>
-                     <span className="text-[10px] text-muted-foreground opacity-70">
-                       {item.type === 'chat' ? getMockRecentTime(item.memberName) : "Team"}
-                     </span>
-                  </div>
-                  <div className="flex items-center justify-between gap-2">
-                     <p className="text-[11px] text-muted-foreground truncate opacity-70">
-                       {item.lastMessagePreview}
-                     </p>
-                     {item.type === 'chat' && getMockUnread(item.memberName) > 0 && (
-                        <span className="flex h-4 w-4 items-center justify-center rounded-full bg-emerald-500 text-[9px] font-bold text-white shrink-0">
-                          {getMockUnread(item.memberName)}
-                        </span>
-                     )}
-                  </div>
-               </div>
-            </button>
-          ))}
-          
-          {nextLink && (
-            <Button 
-              variant="ghost" 
-              size="sm" 
-              className="text-xs text-muted-foreground"
-              onClick={async () => {
-                setIsLoadingMoreChats(true);
-                try {
-                  const { chats: newChats, nextLink: newNextLink } = await fetchGraphChatsPage(nextLink, user);
-                  if (onLoadMore) onLoadMore(newChats, newNextLink);
-                } catch (e) {
-                   toast.error("Failed to load chats");
-                } finally {
-                  setIsLoadingMoreChats(false);
-                }
-              }}
-            >
-              {isLoadingMoreChats ? <Loader2 className="h-3 w-3 animate-spin mr-2" /> : <ChevronRight className="h-3 w-3 mr-2" />}
-              Load more
-            </Button>
-          )}
-        </div>
-      </ScrollArea>
-    </div>
-  );
-
-  const ChatDetail = selectedChat ? (
-    <div className="flex flex-col h-full bg-background/30">
-      <div className="flex items-center justify-between p-3 border-b border-border/50 bg-card">
-         <div className="flex items-center gap-3">
-            {isMobile && (
-              <Button variant="ghost" size="icon" onClick={() => setMobileView("list")} className="h-8 w-8 -ml-2">
-                <ChevronLeft className="h-5 w-5" />
-              </Button>
-            )}
-            <div className="relative">
-              <Avatar className="h-8 w-8">
-                <AvatarFallback className="bg-primary/5 text-primary text-[10px] font-bold">
-                  {getInitials(selectedChat.memberName)}
-                </AvatarFallback>
-              </Avatar>
-              <span className="absolute bottom-0 right-0 h-2 w-2 rounded-full border-2 border-background bg-emerald-500" />
-            </div>
-            <div>
-               <div className="font-bold text-xs">{selectedChat.memberName}</div>
-               <div className="text-[9px] text-emerald-500 font-medium lowercase">Online</div>
-            </div>
-         </div>
-         <div className="flex items-center gap-1">
-            <Button variant="ghost" size="icon" className="h-8 w-8"><Video className="h-4 w-4" /></Button>
-            <Button variant="ghost" size="icon" className="h-8 w-8"><MoreHorizontal className="h-4 w-4" /></Button>
-         </div>
-      </div>
-
-      <ScrollArea className="flex-1" scrollHideDelay={0}>
-        <div ref={scrollContainerRef} className="flex flex-col p-4 sm:p-6 space-y-4 sm:space-y-6">
-          <div ref={topSentinelRef} className="h-1" />
-          {isLoadingMore && (
-            <div className="flex justify-center p-2"><Loader2 className="h-4 w-4 animate-spin opacity-30" /></div>
-          )}
-
-          {activeMessages.map((msg) => {
-            const isSelf = msg.senderName === "Compass Admin" || (selectedChat?.memberName && msg.senderName !== selectedChat.memberName);
-            return (
-              <div key={msg.id} className={cn("flex flex-col", isSelf ? "items-end" : "items-start")}>
-                <div className="flex items-end gap-3 max-w-[95%] lg:max-w-[90%]">
-                  {!isSelf && (
-                    <Avatar className="h-6 w-6 sm:h-8 sm:w-8 mb-1">
-                      <AvatarFallback className="bg-primary/10 text-primary text-[8px] sm:text-[10px] font-black">
-                        {getInitials(selectedChat.memberName)}
-                      </AvatarFallback>
-                    </Avatar>
-                  )}
-                  <div className="relative group/bubble">
-                    <div className={cn(
-                      "px-4 py-2.5 sm:px-6 sm:py-4 rounded-2xl text-[12px] sm:text-[14px] leading-relaxed shadow-sm break-all whitespace-pre-wrap transition-all",
-                      isSelf 
-                         ? "bg-zinc-900 dark:bg-primary/90 text-white dark:text-primary-foreground rounded-br-none border border-white/5" 
-                         : "bg-muted text-card-foreground rounded-bl-none border border-border/50",
-                      // Detect code/config snippets and use monospace
-                      (msg.content.includes("=") || msg.content.includes("{") || msg.content.length > 200) && "font-mono text-[11px] sm:text-[12px] opacity-90 tracking-tight"
-                    )}>
-                       {msg.content}
-                       {msg.attachments?.map((att) => (
-                          <div key={att.id} className="mt-2 rounded-lg overflow-hidden border border-border/20 cursor-pointer" onClick={() => att.contentUrl && downloadFile(att.contentUrl, att.name || "file")}>
-                             <div className="flex items-center gap-2 p-2 bg-background/20">
-                                <FolderOpen className="h-3.5 w-3.5 opacity-60" />
-                                <span className="text-[10px] truncate">{att.name}</span>
-                             </div>
-                          </div>
-                       ))}
-                    </div>
-                    {msg.content.length > 50 && (
-                      <Button 
-                        variant="ghost" 
-                        size="icon" 
-                        className={cn(
-                          "absolute top-2 h-7 w-7 opacity-0 group-hover/bubble:opacity-100 transition-opacity rounded-lg bg-background/20 backdrop-blur-md",
-                          isSelf ? "-left-10" : "-right-10"
-                        )}
-                        onClick={() => {
-                          navigator.clipboard.writeText(msg.content);
-                          toast.success("Content copied");
-                        }}
-                      >
-                        <CheckCheck className="h-3 w-3" />
-                      </Button>
-                    )}
-                  </div>
-                </div>
-                <div className="mt-1 px-1 text-[9px] text-muted-foreground opacity-50">
-                   {msg.createdDateTime ? format(new Date(msg.createdDateTime), "h:mm a") : ""}
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </ScrollArea>
-
-      <div className="p-4 border-t border-border/50 bg-background/50 backdrop-blur-md">
-         <div className="flex flex-col gap-3">
-            <div className="flex items-center gap-3 bg-muted/20 border border-border/40 rounded-2xl p-1.5 focus-within:ring-1 focus-within:ring-primary/20 transition-all">
-                <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground shrink-0 hover:bg-transparent">
-                  <Paperclip className="h-4 w-4" />
-                </Button>
-                <Textarea 
-                  placeholder="Review-only mode enabled..."
-                  className="flex-1 min-h-[38px] max-h-[120px] bg-transparent border-none focus-visible:ring-0 resize-none py-2 text-[13px] leading-tight"
-                  readOnly
-                />
-                <Button size="icon" className="h-9 w-9 rounded-xl shrink-0 opacity-50 cursor-not-allowed" onClick={() => toast.info("Directory is in Read-Only mode")}>
-                   <Send className="h-4 w-4" />
-                </Button>
-            </div>
-            <div className="flex items-center justify-center gap-2">
-              <span className="h-1 w-1 rounded-full bg-emerald-500 animate-pulse" />
-              <p className="text-[9px] font-black uppercase tracking-[0.2em] text-muted-foreground/60">Live Intelligence Feed • View Only</p>
-            </div>
-         </div>
-      </div>
-    </div>
-  ) : (
-     <div className="flex flex-col items-center justify-center h-full text-muted-foreground opacity-20 gap-4">
-        <MessageSquare className="h-12 w-12" />
-        <p className="font-medium">Select a chat</p>
-     </div>
-  );
+  const filteredChats = chats.filter((c) => c.memberName.toLowerCase().includes(chatFilter.toLowerCase()));
+  const getInitials = (name: string) => name.split(" ").map(n => n[0]).join("").toUpperCase().substring(0, 2);
+  const doodlePattern = `url("data:image/svg+xml,%3Csvg width='100' height='100' viewBox='0 0 100 100' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M11 18c3.866 0 7-3.134 7-7s-3.134-7-7-7-7 3.134-7 7 3.134 7 7 7zm48 25c3.866 0 7-3.134 7-7s-3.134-7-7-7-7 3.134-7 7 3.134 7 7 7zm-43-7c1.657 0 3-1.343 3-3s-1.343-3-3-3-3 1.343-3 3 1.343 3 3 3zm63 31c1.657 0 3-1.343 3-3s-1.343-3-3-3-3 1.343-3 3 1.343 3 3 3zM34 90c1.657 0 3-1.343 3-3s-1.343-3-3-3-3 1.343-3 3 1.343 3 3 3zm56-76c1.657 0 3-1.343 3-3s-1.343-3-3-3-3 1.343-3 3 1.343 3 3 3zM12 86c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm28-65c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm23-11c2.76 0 5-2.24 5-5s-2.24-5-5-5-5 2.24-5 5 2.24 5 5 5zm-6 60c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm29 22c2.76 0 5-2.24 5-5s-2.24-5-5-5-5 2.24-5 5 2.24 5 5 5zM32 35c2.76 0 5-2.24 5-5s-2.24-5-5-5-5 2.24-5 5 2.24 5 5 5zm57-13c2.76 0 5-2.24 5-5s-2.24-5-5-5-5 2.24-5 5 2.24 5 5 5zM16 32c1.105 0 2-.895 2-2s-.895-2-2-2-2 .895-2 2 .895 2 2 2zm29 42c1.105 0 2-.895 2-2s-.895-2-2-2-2 .895-2 2 .895 2 2 2zm52-10c1.105 0 2-.895 2-2s-.895-2-2-2-2 .895-2 2 .895 2 2 2zM88 62c1.105 0 2-.895 2-2s-.895-2-2-2-2 .895-2 2 .895 2 2 2zM26 73c1.105 0 2-.895 2-2s-.895-2-2-2-2 .895-2 2 .895 2 2 2zm5-31c1.105 0 2-.895 2-2s-.895-2-2-2-2 .895-2 2 .895 2 2 2z' fill='currentColor' fill-opacity='0.05' fill-rule='evenodd'/%3E%3C/svg%3E")`;
 
   return (
-    <Card className="border-border shadow-md bg-card overflow-hidden h-[800px] rounded-2xl">
-      {isMobile ? (
-         mobileView === "list" ? ChatList : ChatDetail
-      ) : (
-        <ResizablePanelGroup direction="horizontal" className="h-full">
-          <ResizablePanel defaultSize={30} minSize={25} maxSize={40}>{ChatList}</ResizablePanel>
-          <ResizableHandle withHandle />
-          <ResizablePanel defaultSize={70}>{ChatDetail}</ResizablePanel>
-        </ResizablePanelGroup>
-      )}
+    <Card 
+      className={`border-border shadow-2xl overflow-hidden h-[85vh] sm:h-[800px] rounded-3xl transition-all duration-500`}
+    >
+      <ResizablePanelGroup direction="horizontal" className="h-full">
+        {/* Left Pane: Chat List */}
+        <ResizablePanel 
+          defaultSize={30} 
+          minSize={25} 
+          maxSize={40} 
+          className={`bg-card ${showChatOnMobile ? "hidden sm:block" : "block"}`}
+        >
+          <div className="flex flex-col h-full border-r border-border/50">
+            <div className="p-4 sm:p-5 space-y-4">
+              <h2 className="text-xl sm:text-2xl font-bold tracking-tight">Teams</h2>
+              <div className="relative">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Input placeholder="Search chats" value={chatFilter} onChange={(e) => setChatFilter(e.target.value)} className="pl-9 bg-muted/40 border-none rounded-2xl h-10 sm:h-auto" />
+              </div>
+            </div>
+            <ScrollArea className="flex-1">
+              <div className="p-2 space-y-1">
+                {filteredChats.map((chat) => (
+                  <button 
+                    key={chat.id} 
+                    onClick={() => {
+                      setSelectedChat(chat);
+                      setShowChatOnMobile(true);
+                    }} 
+                    className={`w-full flex items-start gap-3 sm:gap-4 rounded-2xl p-3 sm:p-4 text-left transition-all hover:bg-muted/40 ${selectedChat?.id === chat.id ? "bg-muted shadow-sm" : ""}`}
+                  >
+                    <Avatar className="h-10 w-10 sm:h-12 sm:w-12 border border-border/50"><AvatarFallback className="bg-primary/5 text-primary text-xs font-bold">{getInitials(chat.memberName)}</AvatarFallback></Avatar>
+                    <div className="flex-1 min-w-0">
+                      <div className="font-bold text-sm truncate">{chat.memberName}</div>
+                      <p className="text-xs text-muted-foreground truncate">{chat.lastMessagePreview}</p>
+                    </div>
+                  </button>
+                ))}
+              </div>
+            </ScrollArea>
+          </div>
+        </ResizablePanel>
+
+        <ResizableHandle withHandle className="hidden sm:flex" />
+
+        <ResizablePanel 
+          defaultSize={70} 
+          className={`relative overflow-hidden bg-background ${!showChatOnMobile ? "hidden sm:block" : "block"}`} 
+        >
+          {selectedChat ? (
+            <div className="flex flex-col h-full relative z-10">
+
+              {/* Chat Header */}
+              <div className="flex items-center justify-between p-3 sm:p-4 border-b z-20 backdrop-blur-md bg-card/70">
+                <div className="flex items-center gap-2 sm:gap-3">
+                  <Button 
+                    variant="ghost" 
+                    size="icon" 
+                    className="sm:hidden -ml-2" 
+                    onClick={() => setShowChatOnMobile(false)}
+                  >
+                    <X className="h-5 w-5" />
+                  </Button>
+                  <Avatar className="h-8 w-8 sm:h-10 sm:w-10 border border-border/20 shadow-lg"><AvatarFallback className="font-bold text-[10px] sm:text-xs">{getInitials(selectedChat.memberName)}</AvatarFallback></Avatar>
+                  <div>
+                    <div className="font-bold text-xs sm:text-sm truncate max-w-[120px] sm:max-w-none">{selectedChat.memberName}</div>
+                    <div className="text-[10px] text-emerald-500 font-medium">Online</div>
+                  </div>
+                </div>
+                <div className="flex items-center gap-0.5 sm:gap-1">
+                  <Sheet open={isSearchSheetOpen} onOpenChange={setIsSearchSheetOpen}>
+                    <SheetTrigger asChild><Button variant="ghost" size="icon" className="rounded-full h-8 w-8 sm:h-10 sm:w-10"><Search className="h-4 w-4 sm:h-5 sm:w-5" /></Button></SheetTrigger>
+                    <SheetContent side="right" className="w-full sm:w-[350px]">
+                      <SheetHeader>
+                        <SheetTitle>Search in Chat</SheetTitle>
+                        <SheetDescription>Search through your message history.</SheetDescription>
+                      </SheetHeader>
+                      <div className="mt-6 space-y-4">
+                        <div className="flex gap-2"><Input placeholder="Search messages..." value={searchQuery} onChange={e => setSearchQuery(e.target.value)} onKeyDown={e => e.key === 'Enter' && handleSearch()} className="h-10" /><Button size="icon" onClick={handleSearch} disabled={isSearching} className="h-10 w-10 shrink-0">{isSearching ? <Loader2 className="animate-spin h-4 w-4" /> : <Search className="h-4 w-4" />}</Button></div>
+                        <ScrollArea className="h-[calc(100vh-180px)] sm:h-[600px]"><div className="space-y-3">{searchResults.map(msg => (<button key={msg.id} onClick={() => { jumpToMessage(msg.id); setIsSearchSheetOpen(false); }} className="w-full text-left p-3 rounded-xl hover:bg-muted transition-colors border border-border/50"><div className="text-[10px] font-bold mb-1">{msg.senderName} • {format(new Date(msg.createdDateTime), "MMM d")}</div><div className="text-xs line-clamp-2">{msg.content}</div></button>))}</div></ScrollArea>
+                      </div>
+                    </SheetContent>
+                  </Sheet>
+                </div>
+              </div>
+
+              {/* Messages Body */}
+              <ScrollArea className="flex-1 z-10">
+                <div ref={scrollContainerRef} className="p-4 sm:p-8 space-y-4">
+                  <div ref={topSentinelRef} className="h-1" />
+                  {isInitialLoading && <div className="flex justify-center p-10"><Loader2 className="animate-spin text-primary opacity-50" /></div>}
+                  {activeMessages.length === 0 && !isInitialLoading && selectedChat?.lastMessagePreview === "Restricted Access" && (
+                    <div className="flex flex-col items-center justify-center p-10 sm:p-20 opacity-50 text-center">
+                      <Settings2 className="h-10 w-10 sm:h-12 sm:w-12 mb-4 animate-pulse" />
+                      <h3 className="text-lg sm:text-xl font-bold">Restricted Access</h3>
+                      <p className="max-w-xs text-xs sm:text-sm mt-2">This conversation requires "Protected API" access permissions.</p>
+                    </div>
+                  )}
+                  {activeMessages.map((msg, idx) => {
+                    const isSelf = msg.senderName === user.displayName || msg.senderName === "Compass Admin";
+                    const showDate = idx === 0 || format(new Date(msg.createdDateTime), "yyyy-MM-dd") !== format(new Date(activeMessages[idx-1].createdDateTime), "yyyy-MM-dd");
+                    const msgKey = `msg-${msg.id}-${idx}`;
+                    return (
+                      <div key={msgKey} id={`msg-${msg.id}`} className="flex flex-col">
+                        {showDate && <div className="flex justify-center my-4 sm:my-6"><span className="px-3 py-1 sm:px-4 sm:py-1.5 backdrop-blur-md bg-black/10 rounded-full text-[9px] sm:text-[10px] font-bold uppercase tracking-wider">{format(new Date(msg.createdDateTime), "MMMM d, yyyy")}</span></div>}
+                        <div className={`flex ${isSelf ? "justify-end" : "justify-start"}`}>
+                          <div className={`flex flex-col ${isSelf ? "items-end" : "items-start"} max-w-[85%] sm:max-w-[80%]`}>
+                            {!isSelf && (idx === 0 || activeMessages[idx-1].senderName !== msg.senderName) && (
+                              <span className="text-[10px] sm:text-[11px] font-extrabold mb-1 ml-1 uppercase tracking-wider text-primary">
+                                {msg.senderName}
+                              </span>
+                            )}
+                            <div 
+                              className={`rounded-2xl px-3 py-2 sm:px-4 sm:py-3 shadow-lg transition-all duration-300 overflow-hidden break-words ${isSelf ? "rounded-tr-none bg-primary text-primary-foreground" : "rounded-tl-none bg-muted text-foreground"}`} 
+                              style={{ 
+                                maxWidth: "100%",
+                                wordBreak: "break-word"
+                              }}
+                            >
+                              <p className="text-xs sm:text-sm font-medium whitespace-pre-wrap break-words leading-relaxed">{msg.content}</p>
+                              
+                              {msg.attachments && msg.attachments.length > 0 && (
+                                <div className="mt-2 sm:mt-3 space-y-2 sm:space-y-3 border-t border-white/10 pt-2 sm:pt-3">
+                                  {msg.attachments.map((at, atIdx) => (
+                                    <div key={`${at.id}-${atIdx}`} className="flex flex-col gap-2">
+                                      {(at as any).isHosted && (at as any).hostedInfo ? (
+                                        <HostedImage 
+                                          chatId={(at as any).hostedInfo.chatId} 
+                                          messageId={(at as any).hostedInfo.messageId} 
+                                          contentId={(at as any).hostedInfo.contentId} 
+                                        />
+                                      ) : at.contentType?.startsWith('image/') && at.contentUrl ? (
+                                        <AttachmentImage url={at.contentUrl} />
+                                      ) : (
+                                        <div className="flex items-center gap-2 sm:gap-3 p-2 rounded-xl bg-black/10 hover:bg-black/20 transition-colors border border-white/5 group">
+                                          <FileText className="h-4 w-4 sm:h-5 sm:w-5 opacity-70" />
+                                          <div className="flex-1 min-w-0">
+                                            <div className="text-[10px] sm:text-[11px] font-bold truncate">{at.name || "Attachment"}</div>
+                                            <div className="text-[8px] sm:text-[9px] opacity-50 uppercase font-black">{at.contentType?.split('/')[1] || "file"}</div>
+                                          </div>
+                                          <Button 
+                                            variant="ghost" 
+                                            size="icon" 
+                                            className="h-7 w-7 sm:h-8 sm:w-8 rounded-full opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity"
+                                            onClick={() => at.contentUrl && downloadFile(at.contentUrl, at.name || "file")}
+                                          >
+                                            <ArrowDown className="h-3 w-3 sm:h-4 sm:w-4" />
+                                          </Button>
+                                        </div>
+                                      )}
+                                    </div>
+                                  ))}
+                                </div>
+                              )}
+
+                              <div className="flex justify-end items-center gap-1 mt-1 opacity-70">
+                                <span className="text-[8px] sm:text-[9px] font-bold uppercase">{format(new Date(msg.createdDateTime), "h:mm a")}</span>
+                                {isSelf && <CheckCheck className="h-3 w-3" />}
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                  <div ref={messagesEndRef} className="h-1" />
+                </div>
+              </ScrollArea>
+
+              {/* Input Footer */}
+              <div className="p-3 sm:p-4 z-20 backdrop-blur-md border-t bg-card/70 flex items-center gap-2 sm:gap-3">
+                <div className="flex-1 relative">
+                  <Input placeholder="Type a message..." className="h-10 sm:h-11 rounded-xl border-none pl-4 pr-10 text-sm focus-visible:ring-1 focus-visible:ring-primary bg-muted text-foreground" />
+                </div>
+                <Button size="icon" className="h-10 w-10 sm:h-11 sm:w-11 rounded-full shadow-lg shrink-0 bg-primary">
+                  <Mic className="h-5 w-5 sm:h-6 sm:w-6" />
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <div className="flex flex-col items-center justify-center h-full text-muted-foreground p-10 sm:p-20 text-center">
+              <MessageSquare className="h-12 w-12 sm:h-16 sm:w-16 opacity-10 mb-4" />
+              <h2 className="text-xl sm:text-3xl font-black">Teams Chat</h2>
+              <p className="max-w-xs text-xs sm:text-sm">Select a conversation to begin your secure session.</p>
+            </div>
+          )}
+        </ResizablePanel>
+      </ResizablePanelGroup>
     </Card>
   );
 };
-
 
 export default TeamsTab;
