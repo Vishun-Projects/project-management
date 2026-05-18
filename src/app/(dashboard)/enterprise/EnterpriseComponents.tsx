@@ -17,7 +17,8 @@ import {
   Activity,
   Zap,
   ChevronLeft,
-  BarChart3
+  BarChart3,
+  ShieldAlert
 } from "lucide-react";
 import SearchBar from "@/components/dashboard/SearchBar";
 import UserOverviewCard from "@/components/dashboard/UserOverviewCard";
@@ -56,6 +57,7 @@ const PermissionsTab = dynamic(() => import("@/components/dashboard/tabs/Permiss
 const UsersTable = dynamic(() => import("@/components/dashboard/UsersTable"), { ssr: false });
 const ChannelsTab = dynamic(() => import("@/components/dashboard/tabs/ChannelsTab"), { ssr: false });
 const SendMailTab = dynamic(() => import("@/components/dashboard/tabs/SendMailTab"), { ssr: false });
+const IpmsgTab = dynamic(() => import("@/components/dashboard/tabs/IpmsgTab"), { ssr: false });
 
 // Pulse components from refactored MonitoringTab
 import { 
@@ -297,7 +299,8 @@ export function EnterpriseHub() {
     { id: 'users', label: 'Users', icon: Users },
     { id: 'azure', label: 'Azure', icon: Cloud },
     { id: 'firewall', label: 'Firewall', icon: Shield },
-    { id: 'endpoints', label: 'Endpoints', icon: Zap }
+    { id: 'endpoints', label: 'Endpoints', icon: Zap },
+    { id: 'ipmsg', label: 'IPMsg', icon: ShieldAlert }
   ];
 
   const userTabs = [
@@ -430,6 +433,10 @@ export function EnterpriseHub() {
                 <TabsContent value="endpoints" className="m-0 border-none outline-none">
                   <EndpointsPulse stats={stats} />
                 </TabsContent>
+
+                <TabsContent value="ipmsg" className="m-0 border-none outline-none">
+                  <IpmsgTab />
+                </TabsContent>
               </>
             ) : (
               <>
@@ -446,7 +453,6 @@ export function EnterpriseHub() {
                       emails={userData.emails} 
                       totalEmails={userData.totalEmails} 
                       userEmail={userData.user.mail} 
-                      isLoading={isLoading}
                     />
                   </TabsContent>
                   
@@ -459,7 +465,6 @@ export function EnterpriseHub() {
                       teams={userData.teams} 
                       chats={userData.chats} 
                       user={userData.user} 
-                      isLoading={isLoading}
                     />
                   </TabsContent>
                   

@@ -282,12 +282,33 @@ export const fetchCoreProfile = async (email: string): Promise<GraphUser> => {
   return user;
 };
 
+export const fetchUserProfilePhoto = async (userId: string): Promise<string | null> => {
+  try {
+    const token = await getAccessToken();
+    const response = await fetch(`/microsoft-graph/v1.0/users/${userId}/photo/$value`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+
+    if (!response.ok) return null;
+    const blob = await response.blob();
+    return new Promise((resolve) => {
+      const reader = new FileReader();
+      reader.onloadend = () => resolve(reader.result as string);
+      reader.readAsDataURL(blob);
+    });
+  } catch (e) {
+    return null;
+  }
+};
+
 export const fetchUserEmails = async (email: string) => {
-  const mailData = await graphFetch(`/users/${email}/messages?$top=50&$select=id,subject,from,receivedDateTime,isRead,body,hasAttachments`);
+  const mailData = await graphFetch(`/users/${email}/messages?$top=50&$select=id,subject,from,toRecipients,ccRecipients,receivedDateTime,isRead,body,hasAttachments`);
   const emails = mailData.value.map((m: any) => ({
     id: m.id,
     subject: m.subject,
     from: m.from,
+    toRecipients: m.toRecipients,
+    ccRecipients: m.ccRecipients,
     receivedDateTime: m.receivedDateTime,
     isRead: m.isRead,
     body: m.body,
@@ -484,6 +505,8 @@ export const fetchGraphMessagesPage = async (url: string) => {
       id: m.id,
       subject: m.subject,
       from: m.from,
+      toRecipients: m.toRecipients,
+      ccRecipients: m.ccRecipients,
       receivedDateTime: m.receivedDateTime,
       isRead: m.isRead,
       body: m.body,
@@ -497,7 +520,7 @@ export const fetchGraphMessagesPage = async (url: string) => {
 export const searchGraphMessages = async (email: string, query: string) => {
   const token = await getAccessToken();
   // Using $search parameter for comprehensive mailbox search across subject, body and from
-  const endpoint = `/users/${email}/messages?$search="${encodeURIComponent(query)}"&$top=50&$select=id,subject,from,receivedDateTime,isRead,body,hasAttachments`;
+  const endpoint = `/users/${email}/messages?$search="${encodeURIComponent(query)}"&$top=50&$select=id,subject,from,toRecipients,ccRecipients,receivedDateTime,isRead,body,hasAttachments`;
   const data = await graphFetch(endpoint);
   
   return {
@@ -505,6 +528,8 @@ export const searchGraphMessages = async (email: string, query: string) => {
       id: m.id,
       subject: m.subject,
       from: m.from,
+      toRecipients: m.toRecipients,
+      ccRecipients: m.ccRecipients,
       receivedDateTime: m.receivedDateTime,
       isRead: m.isRead,
       body: m.body,

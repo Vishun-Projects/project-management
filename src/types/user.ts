@@ -28,10 +28,19 @@ export interface EmailAttachment {
   isInline: boolean;
 }
 
+export interface EmailRecipient {
+  emailAddress: {
+    name: string;
+    address: string;
+  };
+}
+
 export interface Email {
   id: string;
   subject: string;
   from: { emailAddress: { name: string; address: string } };
+  toRecipients?: EmailRecipient[];
+  ccRecipients?: EmailRecipient[];
   receivedDateTime: string;
   isRead: boolean;
   body?: { contentType: string; content: string };
