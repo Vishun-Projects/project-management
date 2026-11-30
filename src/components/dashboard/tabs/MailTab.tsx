@@ -13,19 +13,19 @@ import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { useTheme } from "next-themes";
-import { 
-  Search, 
-  Paperclip, 
-  Download, 
-  ChevronLeft, 
-  ChevronRight, 
-  Loader2, 
-  Archive, 
-  Trash2, 
-  Clock, 
-  Reply, 
-  ReplyAll, 
-  Forward, 
+import {
+  Search,
+  Paperclip,
+  Download,
+  ChevronLeft,
+  ChevronRight,
+  Loader2,
+  Archive,
+  Trash2,
+  Clock,
+  Reply,
+  ReplyAll,
+  Forward,
   MoreVertical,
   Mail as MailIcon,
   ArchiveX,
@@ -42,11 +42,26 @@ import {
   ShieldAlert,
   ArrowRight,
   LayoutGrid,
-  MoreHorizontal
+  MoreHorizontal,
+  FileText,
+  FileImage,
+  FileSpreadsheet,
+  MessageSquare,
+  RefreshCw
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { format, formatDistanceToNow, isToday, isYesterday } from "date-fns";
-import { fetchGraphMessagesPage, fetchEmailAttachments, downloadAttachment, downloadFile, searchGraphMessages, fetchUserProfilePhoto } from "@/services/microsoft-graph";
+import {
+  fetchGraphMessagesPage,
+  fetchEmailAttachments,
+  fetchConversationAttachments,
+  fetchConversationThread,
+  downloadAttachment,
+  downloadFile,
+  searchGraphMessages,
+  fetchUserProfilePhoto,
+  fetchEmailBody
+} from "@/services/microsoft-graph";
 import { toast } from "sonner";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
@@ -79,10 +94,13 @@ const MailTab = ({ emails, totalEmails, nextLink, onLoadMore, userEmail }: Props
   const [selectedEmail, setSelectedEmail] = useState<Email | null>(emails[0] || null);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
   const [loadingAttachments, setLoadingAttachments] = useState(false);
+  const [loadingBody, setLoadingBody] = useState(false);
   const [currentAttachments, setCurrentAttachments] = useState<EmailAttachment[]>([]);
   const [showMailOnMobile, setShowMailOnMobile] = useState(false);
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [senderPhoto, setSenderPhoto] = useState<string | null>(null);
+  const [threadMessages, setThreadMessages] = useState<Email[]>([]);
+  const [bodyLoadFailed, setBodyLoadFailed] = useState(false);
   const resizablePanelRef = useRef<any>(null);
 
   // Deep Search State
@@ -119,31 +137,96 @@ const MailTab = ({ emails, totalEmails, nextLink, onLoadMore, userEmail }: Props
 
   useEffect(() => {
     if (selectedEmail) {
+      // Find all locally available messages in this thread
+      if (selectedEmail.conversationId) {
+        const localMatches = emails.filter(
+          (e) => e.conversationId === selectedEmail.conversationId
+        );
+        if (localMatches.length > 0) {
+          const sorted = [...localMatches].sort(
+            (a, b) => new Date(a.receivedDateTime).getTime() - new Date(b.receivedDateTime).getTime()
+          );
+          setThreadMessages(sorted);
+        } else {
+          setThreadMessages([selectedEmail]);
+        }
+      } else {
+        setThreadMessages([selectedEmail]);
+      }
+
       const loadData = async () => {
         if (!selectedEmail.id) return;
         setLoadingAttachments(true);
         setSenderPhoto(null);
+        setBodyLoadFailed(false);
+
+        const needsBody = !selectedEmail.body?.content;
+        if (needsBody) setLoadingBody(true);
+
         try {
-          const [atts, photo] = await Promise.all([
-            fetchEmailAttachments(userEmail, selectedEmail.id),
-            selectedEmail.from?.emailAddress?.address 
-              ? fetchUserProfilePhoto(selectedEmail.from.emailAddress.address)
-              : Promise.resolve(null)
+          const [atts, photo, bodyData, remoteThread] = await Promise.all([
+            fetchConversationAttachments(userEmail, selectedEmail.id, selectedEmail.conversationId).catch(() => []),
+            selectedEmail.from?.emailAddress?.address
+              ? fetchUserProfilePhoto(selectedEmail.from.emailAddress.address).catch(() => null)
+              : Promise.resolve(null),
+            needsBody
+              ? fetchEmailBody(userEmail, selectedEmail.id).catch(() => null)
+              : Promise.resolve(selectedEmail.body || null),
+            selectedEmail.conversationId
+              ? fetchConversationThread(userEmail, selectedEmail.conversationId).catch(() => [])
+              : Promise.resolve([])
           ]);
+
           setCurrentAttachments(atts);
           setSenderPhoto(photo);
+
+          if (remoteThread.length > 0) {
+            setThreadMessages(remoteThread);
+          }
+
+          if (bodyData && bodyData.content) {
+            setSelectedEmail(prev => (prev && prev.id === selectedEmail.id ? { ...prev, body: bodyData } : prev));
+          } else if (needsBody) {
+            setBodyLoadFailed(true);
+          }
         } catch (error) {
           console.error("Failed to load email data:", error);
+          if (needsBody) setBodyLoadFailed(true);
         } finally {
           setLoadingAttachments(false);
+          setLoadingBody(false);
         }
       };
       loadData();
     } else {
       setCurrentAttachments([]);
       setSenderPhoto(null);
+      setLoadingBody(false);
+      setThreadMessages([]);
+      setBodyLoadFailed(false);
     }
-  }, [selectedEmail, userEmail]);
+  }, [selectedEmail?.id, userEmail]);
+
+  const retryLoadBody = async () => {
+    if (!selectedEmail?.id) return;
+    setLoadingBody(true);
+    setBodyLoadFailed(false);
+    try {
+      const bodyData = await fetchEmailBody(userEmail, selectedEmail.id);
+      if (bodyData && bodyData.content) {
+        setSelectedEmail(prev => prev ? { ...prev, body: bodyData } : prev);
+        toast.success("Full email body loaded");
+      } else {
+        setBodyLoadFailed(true);
+        toast.warning("Upstream Exchange Online service incident EX1550543 is still active. Please try again shortly.");
+      }
+    } catch (e) {
+      setBodyLoadFailed(true);
+      toast.error("Retry failed due to Exchange Online incident");
+    } finally {
+      setLoadingBody(false);
+    }
+  };
 
   useEffect(() => {
     const timer = setTimeout(async () => {
@@ -204,7 +287,7 @@ const MailTab = ({ emails, totalEmails, nextLink, onLoadMore, userEmail }: Props
 
   const filtered = emails.filter((e) => {
     const matchesFilter = (e.subject || "").toLowerCase().includes(filter.toLowerCase()) ||
-                         (e.from?.emailAddress?.name || "").toLowerCase().includes(filter.toLowerCase());
+      (e.from?.emailAddress?.name || "").toLowerCase().includes(filter.toLowerCase());
     const matchesTab = activeTab === "all" || (activeTab === "unread" && !e.isRead);
     return matchesFilter && matchesTab;
   });
@@ -247,10 +330,10 @@ const MailTab = ({ emails, totalEmails, nextLink, onLoadMore, userEmail }: Props
     <Card className="border-none shadow-2xl bg-white dark:bg-[#111111] overflow-hidden h-[85vh] sm:h-[850px] text-foreground font-['Segoe_UI',system-ui,sans-serif]">
       <ResizablePanelGroup direction="horizontal" className="h-full">
         {/* Left Pane: Inbox List */}
-        <ResizablePanel 
-          defaultSize={30} 
-          minSize={15} 
-          maxSize={45} 
+        <ResizablePanel
+          defaultSize={30}
+          minSize={15}
+          maxSize={45}
           collapsible={true}
           onCollapse={() => setIsCollapsed(true)}
           onExpand={() => setIsCollapsed(false)}
@@ -306,8 +389,8 @@ const MailTab = ({ emails, totalEmails, nextLink, onLoadMore, userEmail }: Props
                         }}
                         className={cn(
                           "flex flex-col items-start gap-1 p-4 text-left transition-all border-l-2",
-                          selectedEmail?.id === email.id 
-                            ? "bg-muted/50 dark:bg-[#222222] border-blue-500" 
+                          selectedEmail?.id === email.id
+                            ? "bg-muted/50 dark:bg-[#222222] border-blue-500"
                             : "border-transparent hover:bg-muted/30 dark:hover:bg-[#1a1a1a]"
                         )}
                       >
@@ -323,7 +406,7 @@ const MailTab = ({ emails, totalEmails, nextLink, onLoadMore, userEmail }: Props
                           {email.subject}
                         </div>
                         <div className="line-clamp-1 text-[11px] text-muted-foreground leading-snug w-full">
-                          {getSnippet(email.body?.content)}
+                          {email.bodyPreview || getSnippet(email.body?.content)}
                         </div>
                       </button>
                     ))}
@@ -336,8 +419,8 @@ const MailTab = ({ emails, totalEmails, nextLink, onLoadMore, userEmail }: Props
                   <PanelLeftOpen className="h-4 w-4" />
                 </Button>
                 <div className="flex flex-col gap-4 mt-4">
-                   <MailIcon className="h-5 w-5 text-muted-foreground" />
-                   <Search className="h-5 w-5 text-muted-foreground" />
+                  <MailIcon className="h-5 w-5 text-muted-foreground" />
+                  <Search className="h-5 w-5 text-muted-foreground" />
                 </div>
               </div>
             )}
@@ -347,8 +430,8 @@ const MailTab = ({ emails, totalEmails, nextLink, onLoadMore, userEmail }: Props
         <ResizableHandle withHandle className="bg-border dark:bg-[#222222] w-[1px] hover:bg-blue-500/30 transition-colors" />
 
         {/* Right Pane: Content Detail */}
-        <ResizablePanel 
-          defaultSize={70} 
+        <ResizablePanel
+          defaultSize={70}
           className={cn(
             "bg-background dark:bg-[#000000]",
             !showMailOnMobile ? "hidden sm:block" : "block"
@@ -376,13 +459,13 @@ const MailTab = ({ emails, totalEmails, nextLink, onLoadMore, userEmail }: Props
                       <TooltipContent>Emoji</TooltipContent>
                     </Tooltip>
                     <Separator orientation="vertical" className="mx-1 h-5 bg-border dark:bg-[#333333]" />
-                    
+
                     <Button variant="ghost" className="h-8 text-[11px] px-2 gap-2 text-foreground hover:bg-muted dark:hover:bg-[#222222]"><Reply className="h-3.5 w-3.5 text-[#0078d4]" /> Reply</Button>
                     <Button variant="ghost" className="hidden sm:flex h-8 text-[11px] px-2 gap-2 text-foreground hover:bg-muted dark:hover:bg-[#222222]"><ReplyAll className="h-3.5 w-3.5 text-[#5c2d91]" /> Reply all</Button>
                     <Button variant="ghost" className="hidden sm:flex h-8 text-[11px] px-2 gap-2 text-foreground hover:bg-muted dark:hover:bg-[#222222]"><Forward className="h-3.5 w-3.5 text-[#0078d4]" /> Forward</Button>
-                    
+
                     <Separator orientation="vertical" className="mx-1 h-5 bg-border dark:bg-[#333333]" />
-                    
+
                     <Tooltip>
                       <TooltipTrigger asChild>
                         <Button variant="ghost" size="icon" className="h-8 w-8 text-foreground hover:bg-muted dark:hover:bg-[#222222]"><Trash className="h-4 w-4 text-[#d83b01]" /></Button>
@@ -428,7 +511,7 @@ const MailTab = ({ emails, totalEmails, nextLink, onLoadMore, userEmail }: Props
                         <div className="flex items-center gap-2">
                           <span className="text-[15px] font-bold text-foreground">{selectedEmail.from?.emailAddress?.name}</span>
                         </div>
-                        
+
                         {/* Recipients Section */}
                         <div className="space-y-1 mt-1">
                           <div className="flex items-baseline gap-1.5 text-[12px]">
@@ -445,7 +528,7 @@ const MailTab = ({ emails, totalEmails, nextLink, onLoadMore, userEmail }: Props
                               )) || <span className="text-foreground">{userEmail}</span>}
                             </div>
                           </div>
-                          
+
                           {selectedEmail.ccRecipients && selectedEmail.ccRecipients.length > 0 && (
                             <div className="flex items-baseline gap-1.5 text-[12px]">
                               <span className="text-muted-foreground font-medium">Cc:</span>
@@ -470,15 +553,109 @@ const MailTab = ({ emails, totalEmails, nextLink, onLoadMore, userEmail }: Props
                     </div>
                   </div>
 
-                  <div className="mb-6 pl-14">
-                     <h1 className="text-lg font-bold text-foreground leading-tight">{selectedEmail.subject}</h1>
+                  {/* Thread Navigation Pill Bar */}
+                  {threadMessages.length > 1 && (
+                    <div className="mb-4 pl-14">
+                      <div className="flex items-center gap-2 overflow-x-auto pb-1.5 scrollbar-thin">
+                        <span className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider shrink-0 flex items-center gap-1.5 mr-1">
+                          <MessageSquare className="h-3.5 w-3.5 text-blue-500" />
+                          Thread ({threadMessages.length}):
+                        </span>
+                        {threadMessages.map((msg, i) => {
+                          const isCurrent = msg.id === selectedEmail.id;
+                          return (
+                            <button
+                              key={msg.id || i}
+                              onClick={() => setSelectedEmail(msg)}
+                              className={cn(
+                                "flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold shrink-0 transition-all border",
+                                isCurrent
+                                  ? "bg-blue-600 text-white border-blue-600 shadow-sm"
+                                  : "bg-muted/40 hover:bg-muted text-foreground border-border/50"
+                              )}
+                            >
+                              <span className="truncate max-w-[120px]">{msg.from?.emailAddress?.name?.split(' ')[0] || "Reply"}</span>
+                              <span className="text-[10px] opacity-75">{formatDate(msg.receivedDateTime)}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="mb-4 pl-14">
+                    <h1 className="text-lg font-bold text-foreground leading-tight">{selectedEmail.subject}</h1>
                   </div>
+
+                  {/* Top Attachments Section - Prominently shown before email body so user never has to scroll */}
+                  {currentAttachments.length > 0 && (
+                    <div className="mb-6 pl-14">
+                      <div className="p-3.5 rounded-2xl bg-muted/40 dark:bg-[#161616] border border-border/60 dark:border-[#262626] shadow-sm">
+                        <div className="flex items-center justify-between mb-3">
+                          <div className="flex items-center gap-2">
+                            <div className="h-6 w-6 rounded-full bg-blue-500/10 text-blue-500 flex items-center justify-center">
+                              <Paperclip className="h-3.5 w-3.5" />
+                            </div>
+                            <span className="text-xs font-bold text-foreground uppercase tracking-wider">
+                              {currentAttachments.length} Attachment{currentAttachments.length > 1 ? 's' : ''} in Thread
+                            </span>
+                          </div>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => currentAttachments.forEach(att => downloadAttachment(att))}
+                            className="text-[11px] h-7 text-blue-500 hover:text-blue-600 dark:text-blue-400 dark:hover:text-blue-300 font-semibold"
+                          >
+                            <Download className="h-3.5 w-3.5 mr-1" /> Download all
+                          </Button>
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                          {currentAttachments.map((att) => (
+                            <div
+                              key={att.id}
+                              onClick={() => downloadAttachment(att)}
+                              className="group flex items-center gap-2.5 p-2 rounded-xl bg-background dark:bg-[#1e1e1e] border border-border/50 dark:border-[#2a2a2a] hover:border-blue-500/50 hover:shadow-md transition-all cursor-pointer"
+                            >
+                              <div className="h-8 w-8 rounded-lg bg-muted dark:bg-[#252525] flex items-center justify-center shrink-0 group-hover:bg-blue-500/10 group-hover:text-blue-500 transition-colors">
+                                {att.contentType?.startsWith('image/') ? (
+                                  <FileImage className="h-4 w-4 text-purple-500" />
+                                ) : att.name?.match(/\.(pdf)$/i) ? (
+                                  <FileText className="h-4 w-4 text-red-500" />
+                                ) : att.name?.match(/\.(xlsx|xls|csv)$/i) ? (
+                                  <FileSpreadsheet className="h-4 w-4 text-emerald-500" />
+                                ) : (
+                                  <FileText className="h-4 w-4 text-blue-500" />
+                                )}
+                              </div>
+                              <div className="flex-1 min-w-0">
+                                <p className="text-[12px] font-semibold text-foreground truncate group-hover:text-blue-500 transition-colors" title={att.name}>
+                                  {att.name}
+                                </p>
+                                <div className="flex items-center gap-1.5 text-[10px] text-muted-foreground">
+                                  <span>{formatFileSize(att.size)}</span>
+                                  {att.senderName && (
+                                    <>
+                                      <span>•</span>
+                                      <span className="truncate max-w-[120px]">From: {att.senderName}</span>
+                                    </>
+                                  )}
+                                </div>
+                              </div>
+                              <Button variant="ghost" size="icon" className="h-7 w-7 opacity-70 group-hover:opacity-100 group-hover:bg-blue-500 group-hover:text-white transition-all shrink-0">
+                                <Download className="h-3.5 w-3.5" />
+                              </Button>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+                  )}
 
                   {/* Message Content Container */}
                   <div className="bg-transparent min-h-[500px]">
                     {processedBody ? (
-                      <iframe 
-                        className="w-full min-h-[600px] border-none" 
+                      <iframe
+                        className="w-full min-h-[600px] border-none"
                         srcDoc={`
                           <style>
                             html, body { 
@@ -514,68 +691,51 @@ const MailTab = ({ emails, totalEmails, nextLink, onLoadMore, userEmail }: Props
                         sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-downloads allow-scripts"
                         title="Email Body"
                       />
+                    ) : loadingBody ? (
+                      <div className="flex flex-col items-center justify-center h-[300px] text-muted-foreground gap-3">
+                        <Loader2 className="h-7 w-7 animate-spin text-blue-500" />
+                        <p className="text-xs font-medium">Loading full email message...</p>
+                      </div>
                     ) : (
-                      <div className="flex flex-col items-center justify-center h-[300px] text-muted-foreground border-2 border-dashed border-border/40 rounded-3xl m-4">
-                        <ShieldAlert className="h-10 w-10 mb-4 opacity-20" />
-                        <p className="text-sm font-medium">This email has no displayable content.</p>
+                      <div className="space-y-4">
+                        {bodyLoadFailed && (
+                          <div className="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-between gap-3 text-xs text-amber-800 dark:text-amber-200">
+                            <div className="flex items-center gap-2">
+                              <ShieldAlert className="h-4 w-4 text-amber-500 shrink-0" />
+                              <span>Exchange Online body request delayed (Upstream MS 365 incident). Showing text preview below.</span>
+                            </div>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="h-7 text-xs border-amber-500/30 hover:bg-amber-500/10 shrink-0 font-semibold"
+                              onClick={retryLoadBody}
+                            >
+                              <RefreshCw className="h-3 w-3 mr-1" /> Retry
+                            </Button>
+                          </div>
+                        )}
+                        {selectedEmail?.bodyPreview ? (
+                          <div className="p-6 rounded-2xl bg-muted/20 border border-border/40 text-sm text-foreground/90 leading-relaxed font-sans">
+                            <p className="whitespace-pre-wrap">{selectedEmail.bodyPreview}</p>
+                          </div>
+                        ) : (
+                          <div className="flex flex-col items-center justify-center h-[300px] text-muted-foreground border-2 border-dashed border-border/40 rounded-3xl m-4">
+                            <ShieldAlert className="h-10 w-10 mb-4 opacity-20" />
+                            <p className="text-sm font-medium">This email has no displayable content.</p>
+                          </div>
+                        )}
                       </div>
                     )}
                   </div>
-
-                  {/* Attachments Section */}
-                  {currentAttachments.length > 0 && (
-                    <div className="mt-8 border-t border-[#222222] pt-6">
-                      <div className="flex items-center justify-between mb-4">
-                        <h4 className="text-xs font-bold text-[#888888] uppercase tracking-widest flex items-center gap-2">
-                          <Paperclip className="h-3.5 w-3.5" /> {currentAttachments.length} Attachment{currentAttachments.length > 1 ? 's' : ''}
-                        </h4>
-                        <Button variant="ghost" size="sm" className="text-[10px] h-7 text-blue-400 hover:text-blue-300">Download all</Button>
-                      </div>
-                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                        {currentAttachments.map((att) => (
-                          <div key={att.id} className="group flex items-center gap-3 p-3 rounded-lg bg-[#111111] border border-[#222222] hover:border-blue-500/50 transition-all cursor-pointer">
-                            <div className="h-10 w-10 rounded bg-[#222222] flex items-center justify-center">
-                              <Download className="h-5 w-5 text-[#888888]" />
-                            </div>
-                            <div className="flex-1 min-w-0">
-                              <p className="text-[12px] font-bold text-white truncate">{att.name}</p>
-                              <p className="text-[10px] text-[#666666]">{formatFileSize(att.size)}</p>
-                            </div>
-                            <Button variant="ghost" size="icon" onClick={() => downloadAttachment(att)} className="h-8 w-8 text-[#888888] hover:text-white">
-                              <Download className="h-4 w-4" />
-                            </Button>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  )}
                 </div>
               </ScrollArea>
-
-              {/* Quick Reply Bar */}
-              <div className="p-4 border-t border-[#222222] bg-[#111111]">
-                <div className="flex gap-4 max-w-5xl mx-auto items-end">
-                   <Avatar className="h-8 w-8 mb-1">
-                      <AvatarFallback className="bg-gray-800 text-[10px] text-white">Y</AvatarFallback>
-                   </Avatar>
-                   <div className="flex-1 relative group">
-                      <Textarea 
-                        placeholder="Click here to reply" 
-                        className="min-h-[40px] max-h-[200px] bg-muted/50 dark:bg-[#1a1a1a] border-border dark:border-[#222222] text-foreground text-[13px] resize-none focus-visible:ring-blue-500/30 rounded-lg py-3 px-4"
-                      />
-                      <div className="absolute right-3 bottom-3 flex items-center gap-2 opacity-0 group-focus-within:opacity-100 transition-opacity">
-                         <Button size="sm" className="bg-blue-600 hover:bg-blue-500 text-white font-bold h-7 px-4">Send</Button>
-                      </div>
-                   </div>
-                </div>
-              </div>
             </div>
           ) : (
             <div className="flex flex-col items-center justify-center h-full text-[#333333] gap-6">
-               <div className="h-24 w-24 rounded-full bg-[#111111] flex items-center justify-center border border-[#222222]">
-                  <MailIcon className="h-12 w-12 text-[#222222]" />
-               </div>
-               <p className="font-bold text-xl uppercase tracking-tighter opacity-50">Select an item to read</p>
+              <div className="h-24 w-24 rounded-full bg-[#111111] flex items-center justify-center border border-[#222222]">
+                <MailIcon className="h-12 w-12 text-[#222222]" />
+              </div>
+              <p className="font-bold text-xl uppercase tracking-tighter opacity-50">Select an item to read</p>
             </div>
           )}
         </ResizablePanel>

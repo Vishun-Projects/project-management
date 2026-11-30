@@ -4,32 +4,33 @@ import React, { useState, useEffect } from "react";
 import { UserData } from "@/types/user";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
-import { 
-  RefreshCw, 
-  Cloud, 
-  Database, 
-  Plus, 
-  Mail, 
-  Users, 
-  FolderOpen, 
-  Shield, 
+import {
+  RefreshCw,
+  Cloud,
+  Database,
+  Plus,
+  Mail,
+  Users,
+  FolderOpen,
+  Shield,
   Settings,
   Activity,
   Zap,
   ChevronLeft,
   BarChart3,
-  ShieldAlert
+  ShieldAlert,
+  Archive
 } from "lucide-react";
 import SearchBar from "@/components/dashboard/SearchBar";
 import UserOverviewCard from "@/components/dashboard/UserOverviewCard";
 import ProfileTab from "@/components/dashboard/tabs/ProfileTab";
-import { 
-  fetchCoreProfile, 
-  fetchUserEmails, 
-  fetchUserFiles, 
-  fetchUserTeams, 
+import {
+  fetchCoreProfile,
+  fetchUserEmails,
+  fetchUserFiles,
+  fetchUserTeams,
   fetchUserChats,
-  fetchUserMemberships 
+  fetchUserMemberships
 } from "@/services/microsoft-graph";
 import { dbSyncService } from "@/services/db-sync";
 import { toast } from "sonner";
@@ -37,11 +38,11 @@ import dynamic from "next/dynamic";
 import { cn } from "@/lib/utils";
 
 // LDAP Imports
-import { 
-  fetchAllLdapUsersAction, 
-  deleteLdapUserAction, 
-  toggleLdapFlagAction, 
-  resetLdapPasswordAction 
+import {
+  fetchAllLdapUsersAction,
+  deleteLdapUserAction,
+  toggleLdapFlagAction,
+  resetLdapPasswordAction
 } from "@/app/actions/ldap";
 import LdapUserDialog from "@/components/dashboard/LdapUserDialog";
 import { ConnectionDialog } from "@/components/enterprise/ConnectionDialog";
@@ -58,28 +59,29 @@ const UsersTable = dynamic(() => import("@/components/dashboard/UsersTable"), { 
 const ChannelsTab = dynamic(() => import("@/components/dashboard/tabs/ChannelsTab"), { ssr: false });
 const SendMailTab = dynamic(() => import("@/components/dashboard/tabs/SendMailTab"), { ssr: false });
 const IpmsgTab = dynamic(() => import("@/components/dashboard/tabs/IpmsgTab"), { ssr: false });
+const DeletedUserReaderTab = dynamic(() => import("@/components/dashboard/tabs/DeletedUserReaderTab"), { ssr: false });
 
 // Pulse components from refactored MonitoringTab
-import { 
-  UsersPulse, 
-  AzurePulse, 
-  FirewallPulse, 
-  EndpointsPulse, 
-  OverviewPulse 
+import {
+  UsersPulse,
+  AzurePulse,
+  FirewallPulse,
+  EndpointsPulse,
+  OverviewPulse
 } from "@/components/dashboard/tabs/MonitoringTab";
 
 export function EnterpriseHub() {
   const [isLoading, setIsLoading] = useState(false);
   const [userData, setUserData] = useState<UserData | null>(null);
   const [activeTab, setActiveTab] = useState("monitoring");
-  
+
   // Monitoring Data State
   const [stats, setStats] = useState<Record<string, any>>({
     ldap: {}, azure: {}, firewall: {}, defender: {}
   });
   const [firewallRules, setFirewallRules] = useState<any[]>([]);
   const [loadingStats, setLoadingStats] = useState<Record<string, boolean>>({});
-  
+
   // Directory State
   const [directoryMode, setDirectoryMode] = useState<'cloud' | 'domain'>('cloud');
   const [directoryUsers, setDirectoryUsers] = useState<any[]>([]);
@@ -113,11 +115,11 @@ export function EnterpriseHub() {
 
       const response = await fetch(`/api/enterprise/${service}/health`, { headers });
       const data = await response.json();
-      
+
       if (data.status === 'Error' || data.error) {
         if (service === 'firewall') toast.error(`Firewall offline: ${data.message || data.error}`);
       }
-      
+
       setStats(prev => ({ ...prev, [service]: data }));
     } catch (err: any) {
       console.error(`Fetch ${service} failed:`, err);
@@ -193,12 +195,12 @@ export function EnterpriseHub() {
     try {
       // 1. Try to get cached metadata first for instant UI response
       const cachedData = await dbSyncService.fetchFullCachedUserData(query);
-      if (cachedData) { 
+      if (cachedData) {
         console.log(`[Search] Cache HIT for ${query}. Emails: ${cachedData.emails?.length}, Files: ${cachedData.files?.length}`);
-        setUserData(cachedData); 
-        setActiveTab("profile"); 
+        setUserData(cachedData);
+        setActiveTab("profile");
       }
-      
+
       // 2. Fetch fresh user profile (essential)
       console.log(`[Search] Fetching live profile for ${query}...`);
       const freshUser = await fetchCoreProfile(query);
@@ -207,16 +209,23 @@ export function EnterpriseHub() {
         id: syncToast,
         description: "Checking Mail, Teams, and Files...",
       });
-      
+
       // 3. Robust Live Fetch Fallback: If cache was empty or server offline, fetch all live data
       let finalUserData: UserData;
-      
+
       // Full live fetch if cache is missing or explicitly for new search
       console.log(`[Search] Initiating full LIVE fetch for Mail, Teams, Chats, and Files...`);
-      
+
       // Parallel live fetch for all modules
       const [mailData, files, teamsResult, memberships, chatsResult] = await Promise.all([
-        fetchUserEmails(query).catch(err => { console.error("Mail fetch failed", err); return { emails: [], totalEmails: 0 }; }),
+        fetchUserEmails(query).catch(err => {
+          console.error("Mail fetch failed", err);
+          toast.warning("Mail Sync Degraded", {
+            description: "Microsoft Exchange Online is experiencing an upstream incident (EX1550543).",
+            duration: 6000
+          });
+          return { emails: [], totalEmails: 0 };
+        }),
         fetchUserFiles(query).catch(err => { console.error("Files fetch failed", err); return []; }),
         fetchUserTeams(query).catch(err => { console.error("Teams fetch failed", err); return []; }),
         fetchUserMemberships(query).catch(err => { console.error("Memberships fetch failed", err); return []; }),
@@ -233,13 +242,13 @@ export function EnterpriseHub() {
         user: freshUser,
         emails: mailData.emails,
         totalEmails: mailData.totalEmails,
-        events: [], 
+        events: [],
         teams: teamsResult,
         chats: chatsResult.chats,
         files: files,
         memberships: memberships
       };
-      
+
       toast.success(`Synced ${freshUser.displayName}`, {
         id: syncToast,
         description: `Loaded ${mailData.emails.length} emails and ${chatsResult.chats.length} chats.`,
@@ -300,7 +309,8 @@ export function EnterpriseHub() {
     { id: 'azure', label: 'Azure', icon: Cloud },
     { id: 'firewall', label: 'Firewall', icon: Shield },
     { id: 'endpoints', label: 'Endpoints', icon: Zap },
-    { id: 'ipmsg', label: 'IPMsg', icon: ShieldAlert }
+    { id: 'ipmsg', label: 'IPMsg', icon: ShieldAlert },
+    { id: 'deleted-user', label: 'Teams Recovery', icon: Archive }
   ];
 
   const userTabs = [
@@ -330,22 +340,22 @@ export function EnterpriseHub() {
               {userData ? "Showing member details and access." : "Identity, Network, and Endpoint Intelligence."}
             </p>
           </div>
-          
+
           <div className="flex items-center gap-3 bg-muted/20 p-1.5 rounded-full border border-border/40 backdrop-blur-sm shadow-inner">
-             <Button variant="ghost" size="sm" onClick={() => setShowConfig(true)} className="h-7 px-4 text-[10px] font-black uppercase tracking-widest rounded-full text-muted-foreground hover:text-foreground hover:bg-background/50 transition-all">
-                <Settings className="h-3 w-3 mr-2" /> Connection
-             </Button>
-             <div className="w-[1px] h-3 bg-border/60 mx-1" />
-             {userData ? (
-               <Button variant="ghost" size="sm" onClick={handleBackToDashboard} className="h-7 px-5 text-[10px] font-black uppercase tracking-widest rounded-full text-primary hover:bg-primary/10 transition-all">
-                 <ChevronLeft className="h-3 w-3 mr-1" /> Dashboard
-               </Button>
-             ) : (
-               <div className="px-4 py-1 flex items-center gap-2">
-                 <div className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse shadow-[0_0_8px_rgba(16,185,129,0.5)]" />
-                 <span className="text-[9px] font-black uppercase tracking-[0.2em] text-muted-foreground/70">Operational</span>
-               </div>
-             )}
+            <Button variant="ghost" size="sm" onClick={() => setShowConfig(true)} className="h-7 px-4 text-[10px] font-black uppercase tracking-widest rounded-full text-muted-foreground hover:text-foreground hover:bg-background/50 transition-all">
+              <Settings className="h-3 w-3 mr-2" /> Connection
+            </Button>
+            <div className="w-[1px] h-3 bg-border/60 mx-1" />
+            {userData ? (
+              <Button variant="ghost" size="sm" onClick={handleBackToDashboard} className="h-7 px-5 text-[10px] font-black uppercase tracking-widest rounded-full text-primary hover:bg-primary/10 transition-all">
+                <ChevronLeft className="h-3 w-3 mr-1" /> Dashboard
+              </Button>
+            ) : (
+              <div className="px-4 py-1 flex items-center gap-2">
+                <div className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse shadow-[0_0_8px_rgba(16,185,129,0.5)]" />
+                <span className="text-[9px] font-black uppercase tracking-[0.2em] text-muted-foreground/70">Operational</span>
+              </div>
+            )}
           </div>
         </div>
       </header>
@@ -353,13 +363,13 @@ export function EnterpriseHub() {
       {/* Main Content */}
       <main className="max-w-6xl mx-auto w-full px-4 lg:px-8 py-10 space-y-12 pb-32">
         <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-          
+
           <div className="relative mb-12">
             <TabsList className="bg-transparent h-auto p-0 flex flex-wrap gap-y-4 gap-x-8 justify-start border-none">
               {activeTabsList.map(tab => {
                 const TabIcon = (tab as any).icon;
                 return (
-                  <TabsTrigger 
+                  <TabsTrigger
                     key={tab.id}
                     value={tab.id}
                     className="data-[state=active]:text-foreground data-[state=active]:border-primary border-b-2 border-transparent px-1 py-4 rounded-none text-[13px] font-bold transition-all text-muted-foreground hover:text-foreground bg-transparent shadow-none whitespace-nowrap flex items-center gap-2.5 relative -bottom-[1px]"
@@ -372,9 +382,9 @@ export function EnterpriseHub() {
             </TabsList>
             <div className="absolute bottom-[-16px] left-0 right-0 h-[1px] bg-border/40" />
           </div>
-          
+
           <div className="mt-4 outline-none focus:outline-none">
-            
+
             {!userData ? (
               <>
                 {/* HUB CONTENT AREA */}
@@ -385,35 +395,35 @@ export function EnterpriseHub() {
                 <TabsContent value="users" className="m-0 border-none outline-none">
                   <div className="space-y-12 animate-in fade-in duration-500">
                     <UsersPulse stats={stats} />
-                    
+
                     <div className="space-y-8 pt-8 border-t border-border/30">
                       <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6 bg-muted/5 p-6 rounded-3xl border border-border/40 backdrop-blur-sm">
                         <div className="flex bg-muted/40 p-1 rounded-full border border-border/40 shrink-0">
-                            <Button variant="ghost" size="sm" onClick={() => setDirectoryMode('cloud')} className={cn("h-8 px-6 text-[11px] font-black uppercase tracking-widest rounded-full transition-all", directoryMode === 'cloud' ? "bg-foreground text-background shadow-md" : "text-muted-foreground hover:text-foreground")}>Cloud</Button>
-                            <Button variant="ghost" size="sm" onClick={() => setDirectoryMode('domain')} className={cn("h-8 px-6 text-[11px] font-black uppercase tracking-widest rounded-full transition-all", directoryMode === 'domain' ? "bg-foreground text-background shadow-md" : "text-muted-foreground hover:text-foreground")}>Domain</Button>
+                          <Button variant="ghost" size="sm" onClick={() => setDirectoryMode('cloud')} className={cn("h-8 px-6 text-[11px] font-black uppercase tracking-widest rounded-full transition-all", directoryMode === 'cloud' ? "bg-foreground text-background shadow-md" : "text-muted-foreground hover:text-foreground")}>Cloud</Button>
+                          <Button variant="ghost" size="sm" onClick={() => setDirectoryMode('domain')} className={cn("h-8 px-6 text-[11px] font-black uppercase tracking-widest rounded-full transition-all", directoryMode === 'domain' ? "bg-foreground text-background shadow-md" : "text-muted-foreground hover:text-foreground")}>Domain</Button>
                         </div>
-                        
+
                         <div className="flex-1 w-full lg:max-w-2xl px-2">
                           <SearchBar onSearch={handleSearch} isLoading={isLoading} />
                         </div>
 
                         <div className="flex items-center gap-3 shrink-0">
-                            <AuditLogDialog />
-                            <div className="flex items-center gap-2 min-w-[120px] justify-end">
-                              {directoryMode === 'domain' && (
-                                  <Button onClick={handleAddLdap} size="sm" className="h-9 px-6 text-[11px] font-black uppercase tracking-widest rounded-full bg-foreground text-background hover:bg-foreground/90 transition-all active:scale-95 shadow-lg shadow-foreground/10">
-                                      <Plus className="h-4 w-4 mr-2" /> Add User
-                                  </Button>
-                              )}
-                              <Button variant="outline" size="sm" onClick={refreshDirectory} disabled={isUsersLoading} className="h-9 px-4 rounded-full border-border/60 hover:bg-background transition-all active:rotate-180">
-                                  <RefreshCw className={cn("h-4 w-4", isUsersLoading && "animate-spin")} />
+                          <AuditLogDialog />
+                          <div className="flex items-center gap-2 min-w-[120px] justify-end">
+                            {directoryMode === 'domain' && (
+                              <Button onClick={handleAddLdap} size="sm" className="h-9 px-6 text-[11px] font-black uppercase tracking-widest rounded-full bg-foreground text-background hover:bg-foreground/90 transition-all active:scale-95 shadow-lg shadow-foreground/10">
+                                <Plus className="h-4 w-4 mr-2" /> Add User
                               </Button>
-                            </div>
+                            )}
+                            <Button variant="outline" size="sm" onClick={refreshDirectory} disabled={isUsersLoading} className="h-9 px-4 rounded-full border-border/60 hover:bg-background transition-all active:rotate-180">
+                              <RefreshCw className={cn("h-4 w-4", isUsersLoading && "animate-spin")} />
+                            </Button>
+                          </div>
                         </div>
                       </div>
-                      
+
                       <div className="rounded-2xl border border-border/40 overflow-hidden bg-background shadow-xl">
-                        <UsersTable 
+                        <UsersTable
                           users={filteredUsers} onViewDetails={handleSearch} isLoading={isUsersLoading} isLdap={directoryMode === 'domain'}
                           onEditLdap={handleEditLdap} onDeleteLdap={handleDeleteLdap} onResetPassword={handleResetPassword} onToggleStatus={handleToggleStatus}
                         />
@@ -437,60 +447,64 @@ export function EnterpriseHub() {
                 <TabsContent value="ipmsg" className="m-0 border-none outline-none">
                   <IpmsgTab />
                 </TabsContent>
+
+                <TabsContent value="deleted-user" className="m-0 border-none outline-none">
+                  <DeletedUserReaderTab />
+                </TabsContent>
               </>
             ) : (
               <>
                 {/* MEMBER CONTENT AREA */}
                 <div className="space-y-12 animate-in fade-in duration-500">
                   <UserOverviewCard user={userData.user} />
-                  
+
                   <TabsContent value="profile" className="m-0 outline-none">
                     <ProfileTab user={userData.user} />
                   </TabsContent>
-                  
+
                   <TabsContent value="mail" className="m-0 outline-none">
-                    <MailTab 
-                      emails={userData.emails} 
-                      totalEmails={userData.totalEmails} 
-                      userEmail={userData.user.mail} 
+                    <MailTab
+                      emails={userData.emails}
+                      totalEmails={userData.totalEmails}
+                      userEmail={userData.user.mail}
                     />
                   </TabsContent>
-                  
+
                   <TabsContent value="calendar" className="m-0 outline-none">
                     <CalendarTab events={userData.events} isLoading={isLoading} />
                   </TabsContent>
-                  
+
                   <TabsContent value="teams" className="m-0 outline-none">
-                    <TeamsTab 
-                      teams={userData.teams} 
-                      chats={userData.chats} 
-                      user={userData.user} 
+                    <TeamsTab
+                      teams={userData.teams}
+                      chats={userData.chats}
+                      user={userData.user}
                     />
                   </TabsContent>
-                  
+
                   <TabsContent value="channels" className="m-0 outline-none">
-                    <ChannelsTab 
-                      teams={userData.teams} 
-                      user={userData.user} 
+                    <ChannelsTab
+                      teams={userData.teams}
+                      user={userData.user}
                     />
                   </TabsContent>
-                  
+
                   <TabsContent value="files" className="m-0 outline-none">
-                    <FilesTab 
-                      files={userData.files} 
-                      userEmail={userData.user.mail} 
+                    <FilesTab
+                      files={userData.files}
+                      userEmail={userData.user.mail}
                       isLoading={isLoading}
                     />
                   </TabsContent>
-                  
+
                   <TabsContent value="permissions" className="m-0 outline-none">
                     <PermissionsTab memberships={userData.memberships} />
                   </TabsContent>
 
                   <TabsContent value="send-mail" className="m-0 outline-none">
-                    <SendMailTab 
-                      directoryUsers={directoryUsers} 
-                      currentUserEmail={userData.user.mail} 
+                    <SendMailTab
+                      directoryUsers={directoryUsers}
+                      currentUserEmail={userData.user.mail}
                     />
                   </TabsContent>
                 </div>

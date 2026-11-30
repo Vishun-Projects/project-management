@@ -15,6 +15,8 @@ export interface GraphUser {
   postalCode?: string | null;
   mailNickname?: string | null;
   photo?: string;
+  chatBackgroundImg?: string | null;
+  chatBgSettings?: any;
   manager?: { displayName: string; mail: string } | null;
 }
 
@@ -26,6 +28,9 @@ export interface EmailAttachment {
   contentBytes?: string;
   contentId?: string;
   isInline: boolean;
+  messageId?: string;
+  messageSubject?: string;
+  senderName?: string;
 }
 
 export interface EmailRecipient {
@@ -37,6 +42,7 @@ export interface EmailRecipient {
 
 export interface Email {
   id: string;
+  conversationId?: string;
   subject: string;
   from: { emailAddress: { name: string; address: string } };
   toRecipients?: EmailRecipient[];
@@ -44,6 +50,7 @@ export interface Email {
   receivedDateTime: string;
   isRead: boolean;
   body?: { contentType: string; content: string };
+  bodyPreview?: string;
   hasAttachments?: boolean;
   attachments?: EmailAttachment[];
 }
@@ -63,14 +70,37 @@ export interface Team {
   description: string | null;
 }
 
+export interface Channel {
+  id: string;
+  displayName: string;
+  description: string | null;
+}
+
 export interface ChatAttachment {
   id: string;
   contentType: string;
   contentUrl?: string;
   name?: string;
+  extension?: string;
+  size?: number;
   thumbnailUrl?: string;
   content?: any;
   raw?: any;
+  isHosted?: boolean;
+  hostedInfo?: {
+    chatId?: string;
+    teamId?: string;
+    channelId?: string;
+    messageId?: string;
+    contentId?: string;
+  };
+}
+
+export interface ChatReplyInfo {
+  messageId?: string;
+  senderName?: string;
+  contentPreview?: string;
+  isForwarded?: boolean;
 }
 
 export interface ChatMessage {
@@ -78,6 +108,8 @@ export interface ChatMessage {
   senderName: string;
   content: string;
   createdDateTime: string;
+  replyToId?: string;
+  replyTo?: ChatReplyInfo;
   attachments?: ChatAttachment[];
 }
 

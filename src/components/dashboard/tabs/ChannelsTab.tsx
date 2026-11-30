@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { Team, GraphUser, ChatMessage } from "@/types/user";
+import { Team, Channel, GraphUser, ChatMessage } from "@/types/user";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";

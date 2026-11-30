@@ -71,7 +71,7 @@ export async function POST(request: Request) {
     }
 
     // 3. SEND OVER UDP
-    return new Promise((resolve) => {
+    return new Promise<NextResponse>((resolve) => {
       client.send(packet, 0, packet.length, PORT, ip, (err) => {
         client.close();
         if (err) {
